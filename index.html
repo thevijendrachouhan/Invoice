@@ -49,7 +49,7 @@ dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);colo
   <div><label>Rate per Sq.Ft. ₹</label><input id="rate" type="number" inputmode="decimal" min="0" step="0.01"></div>
   <div><label>Total before GST ₹ (auto = area × rate; or type a fixed amount)</label><input id="amt" type="number" inputmode="decimal" min="0" step="0.01"></div>
   <div style="grid-column:1/-1"><label>Service type / particulars (printed on invoice)</label><textarea id="svc" rows="2" placeholder="Pest Control Service done in your Branch Premises at __ locations in Rajasthan."></textarea></div>
-  <div><label>Period line (printed below particulars)</label><input id="per" placeholder="For the Month Nov. 2026"></div>
+  <div><label>Period line (printed below particulars)</label><input id="per" placeholder="For the Month Dec. 2026"></div>
   <div><label>SAC / HSN code</label><input id="sac"></div>
  </div></div>
  <div class="card"><div id="calc"></div>
@@ -60,21 +60,20 @@ dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);colo
 <section id="t-set" hidden><div class="card"><div class="grid">
  <div><label>Business name</label><input id="s_name"></div><div><label>Phone / email</label><input id="s_ph"></div>
  <div><label>Address</label><textarea id="s_addr" rows="2"></textarea></div><div><label>Your GSTIN</label><input id="s_gst" maxlength="15"></div>
- <div><label>Bank details (shown on invoice)</label><textarea id="s_bank" rows="2"></textarea></div><div><label>First invoice number (used only for the very first bill)</label><input id="s_first"></div><div><label>Default SAC / HSN code</label><input id="s_sac"></div>
-</div><div class="row" style="margin-top:12px"><button class="btn" id="s_save">Save settings</button></div>
-<p class="hint">Rule applied: party GSTIN starting with 08 (Rajasthan) → 9% CGST + 9% SGST. Any other state code → 18% IGST. Invoice PDFs follow your own invoice format (GSTIN, SAC, particulars, bank details, totals).</p></div>
+ <div><label>Bank details (shown on invoice)</label><textarea id="s_bank" rows="2"></textarea></div><div><label>First invoice number (used only for the very first bill)</label><input id="s_first"></div>
+ <div><label>Default SAC / HSN code</label><input id="s_sac"></div>
+ <div><label>Letterhead Image (PNG / JPG)</label><input id="s_lh" type="file" accept="image/png,image/jpeg"><div id="lh_st" class="hint"></div></div>
+</div><div class="row" style="margin-top:12px"><button class="btn" id="s_save">Save settings</button><button class="btn s d" id="lh_clr" type="button">Remove saved letterhead</button></div>
+<p class="hint">Rule applied: party GSTIN starting with 08 (Rajasthan) → 9% CGST + 9% SGST. Any other state code → 18% IGST. Invoice PDFs start from MS Word's 7th line and end before the last 3 lines.</p></div>
 <div class="card"><div class="row"><button class="btn s" id="bk">Download backup (JSON)</button></div><div id="sync" class="hint"></div></div></section>
 </main>
 <div class="toast" id="toast"></div>
-<dialog id="dpdf"><h3 style="margin-top:0">Download invoice PDF</h3><p id="dpt" class="hint"></p><button class="btn pb" id="pdf1">1. Plain PDF – to print on your own letterhead<div style="font-weight:400;font-size:12px">Blank header/footer area. Text starts at about the 7th line and ends before the last 3 lines.</div></button><button class="btn pb" id="pdf2">2. PDF with letterhead – digital copy<div style="font-weight:400;font-size:12px">Your letterhead is printed behind the invoice.</div></button><button class="btn s" id="pdfx">Cancel</button></dialog>
+<dialog id="dpdf"><h3 style="margin-top:0">Download invoice PDF</h3><p id="dpt" class="hint"></p><button class="btn pb" id="pdf1">1. Plain PDF – to print on your own letterhead<div style="font-weight:400;font-size:12px">Blank header/footer area (7th line to last 3rd line).</div></button><button class="btn pb" id="pdf2">2. PDF with letterhead – digital copy<div style="font-weight:400;font-size:12px">Your letterhead is printed behind the invoice.</div></button><button class="btn s" id="pdfx">Cancel</button></dialog>
 <dialog id="dlg"><h3 style="margin-top:0">Payment received</h3><p id="dp" class="hint"></p><label>Date received</label><input id="dd" type="date"><label style="margin-top:10px">Mode</label><select id="dm"><option>Bank transfer</option><option>UPI</option><option>Cash</option><option>Cheque</option></select>
 <div class="row" style="margin-top:14px"><button class="btn" id="dok">Confirm</button><button class="btn s" id="dno">Cancel</button></div></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
-/* Replace the value below with your existing base64 string from your original file, OR "./letterhead.jpg" */
-const LH = "PASTE_YOUR_BASE64_LETTERHEAD_STRING_HERE";
-
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const inr=n=>Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}),fd=d=>d?d.split('-').reverse().join('-'):'',r2=n=>Math.round((n+Number.EPSILON)*100)/100;
 const MON=['Jan.','Feb.','Mar.','Apr.','May','June','July','Aug.','Sept.','Oct.','Nov.','Dec.'],ord=d=>(d%100>10&&d%100<14)?'th':['th','st','nd','rd'][d%10<4?d%10:0];
@@ -91,7 +90,7 @@ function calc(a,g){const intra=!g||g.slice(0,2)==='08';a=Number(a)||0;
  if(intra){const c=r2(a*.09);return{intra,cgst:c,sgst:c,igst:0,total:r2(a+c*2)}}
  const i=r2(a*.18);return{intra,cgst:0,sgst:0,igst:i,total:r2(a+i)}}
 
-/* ---------- universal download helper (works in browsers, GitHub Pages, and Claude) ---------- */
+/* ---------- universal download helper ---------- */
 async function downloadFile(fn, data, mime = 'application/octet-stream') {
   if (window.claude && typeof window.claude.use === 'function') {
     try {
@@ -112,25 +111,72 @@ async function downloadFile(fn, data, mime = 'application/octet-stream') {
   setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 5000);
 }
 
-/* ---------- store: synced db when available, else this device only ---------- */
+/* ---------- letterhead storage (Settings upload OR ./Letterhead.png on GitHub Pages) ---------- */
+const LH_KEY = 'spcs_letterhead_v1';
+function updateLhStatus() {
+  const saved = localStorage.getItem(LH_KEY);
+  $('#lh_st').textContent = saved
+    ? 'Custom letterhead saved in browser (ready for PDF).'
+    : 'No letterhead uploaded yet. Upload Letterhead.png here (or place Letterhead.png next to this HTML file on GitHub Pages).';
+}
+$('#s_lh').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      localStorage.setItem(LH_KEY, rd.result);
+      updateLhStatus();
+      toast('Letterhead saved');
+    } catch (err) {
+      toast('Image too large for browser storage – use a smaller PNG/JPG (<2MB)');
+    }
+  };
+  rd.readAsDataURL(f);
+});
+$('#lh_clr').onclick = () => {
+  localStorage.removeItem(LH_KEY);
+  $('#s_lh').value = '';
+  updateLhStatus();
+  toast('Saved letterhead removed');
+};
+async function getLetterheadDataUrl() {
+  const saved = localStorage.getItem(LH_KEY);
+  if (saved) return saved;
+  try {
+    const res = await fetch('./Letterhead.png');
+    if (!res.ok) throw new Error('missing');
+    const blob = await res.blob();
+    return await new Promise((resolve, reject) => {
+      const rd = new FileReader();
+      rd.onload = () => resolve(rd.result);
+      rd.onerror = reject;
+      rd.readAsDataURL(blob);
+    });
+  } catch (e) {
+    return null;
+  }
+}
+
+/* ---------- store ---------- */
 let DB=null,S={parties:{},invoices:{},settings:{}};const LS='spcs_billing_v1';
 const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
 const cfg=()=>{const st=S.settings.main||{},d={name:'Super Pest Control Services',ph:'',addr:'',gst:'08CGVPS7151K1ZF',bank:'A/C- 510101005659913\nIFS CODE- UBIN0903035\n(Union Bank of India)',first:'3931',sac:'998531'},r={last:st.last};for(const k in d)r[k]=st[k]||d[k];return r};
 async function put(c,id,o){S[c][id]=o;render();if(DB){try{await DB.collection(c).doc(id).set(o)}catch(e){toast('Could not save – check connection')}}else saveLocal()}
 async function del(c,id){delete S[c][id];render();if(DB){try{await DB.collection(c).doc(id).delete()}catch(e){}}else saveLocal()}
-function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3000)}
 (async()=>{try{DB=window.claude?await window.claude.use('db'):null}catch(e){DB=null}
  if(DB){$('#sync').textContent='Synced across your devices – open this same link on phone or desktop.';
   ['parties','invoices','settings'].forEach(c=>DB.collection(c).onSnapshot(q=>{S[c]={};q.docs.forEach(d=>S[c][d.id]=d.data());render()},()=>toast('Sync error')))}
  else{try{const l=JSON.parse(localStorage.getItem(LS)||'null');if(l)S=l}catch(e){}$('#sync').textContent='Sign-in/sync unavailable: data is stored on this device only. Use backup regularly.';}
- render();fillSettings()})();
+ render();fillSettings();updateLhStatus()})();
 
 /* ---------- numbering ---------- */
 const bump=s=>String(s).replace(/(\d+)(\D*)$/,(m,d,t)=>String(+d+1).padStart(d.length,'0')+t);
 function nextNo(){const l=S.settings.main&&S.settings.main.last;return l?bump(l):cfg().first}
 
 /* ---------- tabs ---------- */
-document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x==b));['new','inv','led','set'].forEach(t=>$('#t-'+t).hidden=t!=b.dataset.t);if(b.dataset.t=='set')fillSettings();render()});
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x==b));['new','inv','led','set'].forEach(t=>$('#t-'+t).hidden=t!=b.dataset.t);if(b.dataset.t=='set'){fillSettings();updateLhStatus()}render()});
 const go=t=>document.querySelector(`#nav [data-t=${t}]`).click();
 
 /* ---------- bill form ---------- */
@@ -192,33 +238,56 @@ $('#bk').onclick=async()=>{try{await downloadFile('billing-backup.json',JSON.str
 function fillSettings(){const c=cfg();$('#s_name').value=c.name;$('#s_ph').value=c.ph;$('#s_addr').value=c.addr;$('#s_gst').value=c.gst;$('#s_bank').value=c.bank;$('#s_first').value=c.first;$('#s_sac').value=c.sac}
 $('#s_save').onclick=async()=>{await put('settings','main',Object.assign({},cfg(),S.settings.main||{},{name:$('#s_name').value,ph:$('#s_ph').value,addr:$('#s_addr').value,gst:$('#s_gst').value.toUpperCase(),bank:$('#s_bank').value,first:$('#s_first').value||'3931',sac:$('#s_sac').value||'998531'}));toast('Settings saved')};
 
-/* ---------- PDF ---------- */
+/* ---------- PDF (uniform 1px borders + MS Word 7th line to last 3rd line) ---------- */
 function openPdf(k){const v=S.invoices[k];$('#dpt').textContent='Invoice '+v.no+' – '+v.party;$('#dpdf').dataset.k=k;$('#dpdf').showModal()}
 $('#pdfx').onclick=()=>$('#dpdf').close();
 $('#pdf1').onclick=()=>makePdf($('#dpdf').dataset.k,false);$('#pdf2').onclick=()=>makePdf($('#dpdf').dataset.k,true);
+
 async function makePdf(k,lh){
  const v=S.invoices[k],c=cfg();$('#dpdf').close();
  if(!window.html2canvas||!window.jspdf)return toast('PDF library did not load – check internet and retry');
+ let lhData=null;
+ if(lh){
+  lhData=await getLetterheadDataUrl();
+  if(!lhData)return toast('Please upload Letterhead.png in Settings first');
+ }
  toast('Preparing PDF…');
  const A=n=>Number.isInteger(n)?n.toLocaleString('en-IN'):inr(n),D=n=>n?A(n):'-',p=v.date.split('-').map(Number),dt=`${p[2]}<sup>${ord(p[2])}</sup> ${MON[p[1]-1]} ${p[0]}`;
- const ln=String(v.service).split('\n').reduce((a,l)=>a+Math.max(1,Math.ceil(l.length/50)),0),pad=ln*17+16,br=t=>esc(t).replace(/\n/g,'<br>'),C='text-align:center';
- const row=(l,a,b)=>`<tr style="height:27px"><td style="${C}${b?';font-weight:700':''}">${l}</td><td></td><td></td><td></td><td style="${C}">${a}</td></tr>`;
+ const ln=String(v.service).split('\n').reduce((a,l)=>a+Math.max(1,Math.ceil(l.length/44)),0),pad=ln*18+16,br=t=>esc(t).replace(/\n/g,'<br>'),C='text-align:center';
+ const row=(l,a,b)=>`<tr style="height:28px"><td style="${C}${b?';font-weight:700':''}">${l}</td><td></td><td></td><td></td><td style="${C}${b?';font-weight:700':''}">${a}</td></tr>`;
  const pg=document.createElement('div');pg.id='pgx';
- pg.style.cssText='position:fixed;left:-10000px;top:0;width:794px;height:1123px;background:#fff;overflow:hidden;font:13px/1.35 Calibri,Carlito,Arial,sans-serif;color:#000';
- pg.innerHTML='<style>#pgx table{border-collapse:collapse;width:100%;min-width:0;table-layout:fixed}#pgx td,#pgx th{border:1px solid #000;padding:4px 7px;font-size:13px;color:#000;text-align:left;text-transform:none;vertical-align:middle}#pgx sup{font-size:9px;line-height:0}</style>'+(lh?`<img id="lhi" src="${LH}" crossorigin="anonymous" style="position:absolute;left:0;top:0;width:794px;height:1123px">`:'')+
- `<div style="position:absolute;left:72px;top:300px;width:650px;height:665px;overflow:hidden">
- <div style="display:flex;justify-content:space-between"><div>GSTIN: ${esc(c.gst)}<br>SAC/ HSN CODE: ${esc(v.sac||c.sac)}<br>State Code: ${esc(c.gst.slice(0,2))}<br>Party GSTIN NO.: ${esc(v.gstin)}<br>Invoice no.: <b>${esc(v.no)}</b></div><div>Date- <b>${dt}</b></div></div>
- <div style="font-weight:700;margin:20px 0">${esc(String(v.party).toUpperCase())}</div>
- <table><colgroup><col style="width:45%"><col style="width:10%"><col style="width:16%"><col style="width:10%"><col style="width:19%"></colgroup>
- <tr style="height:48px"><th style="${C}">Particulars</th><th style="${C}">SAC<br>CODE</th><th>Quantity</th><th>Rate</th><th style="${C}">Amount</th></tr>
- <tr style="height:215px"><td style="vertical-align:top;padding-top:12px"><div>${br(v.service)}</div>${v.per?`<div style="margin-top:14px">${esc(v.per)}</div>`:''}<div style="margin-top:14px;font-weight:700">(${esc(words(v.total))})</div><div style="margin-top:14px;font-weight:700">${br(c.bank)}</div></td><td></td><td style="vertical-align:top;padding-top:${pad}px">${v.area?A(v.area)+' Sq.Ft.':''}</td><td style="vertical-align:top;padding-top:${pad}px;${C}">${v.rate?A(v.rate):''}</td><td style="vertical-align:top;${C};padding-top:${pad}px">${A(v.amount)}</td></tr>
- ${row('TOTAL',A(v.amount))}${row('ADD: IGST @ 18%',D(v.igst))}${row('ADD: CGST @ 9%',D(v.cgst))}${row('ADD: SGST @ 9%',D(v.sgst))}${row('GRAND TOTAL',A(v.total),true)}</table>
- <div style="text-align:right;font-weight:700;margin-top:26px">FOR- ${esc(c.name.toUpperCase())}</div></div>`;
+ /* A4 at 96dpi = 794x1123px. top:225px (~MS Word 7th line) to y=958px (~last 3rd line above footer) */
+ pg.style.cssText='position:fixed;left:-10000px;top:0;width:794px;height:1123px;background:transparent;overflow:hidden;font:13px/1.38 Calibri,Carlito,Arial,sans-serif;color:#000';
+ pg.innerHTML=`<style>
+  #pgx table{border-collapse:separate;border-spacing:0;width:650px;table-layout:fixed;border-right:1px solid #000;border-bottom:1px solid #000;background:transparent}
+  #pgx td,#pgx th{border-top:1px solid #000;border-left:1px solid #000;padding:4px 7px;font-size:13px;color:#000;text-align:left;text-transform:none;vertical-align:middle}
+  #pgx sup{font-size:9px;line-height:0}
+ </style>
+ <div style="position:absolute;left:72px;top:225px;width:650px;height:733px;overflow:hidden">
+  <div style="display:flex;justify-content:space-between">
+   <div>GSTIN: ${esc(c.gst)}<br>SAC/ HSN CODE: ${esc(v.sac||c.sac)}<br>State Code: ${esc(c.gst.slice(0,2))}<br>Party GSTIN NO.: ${esc(v.gstin)}<br>Invoice no.: <b>${esc(v.no)}</b></div>
+   <div>Date- <b>${dt}</b></div>
+  </div>
+  <div style="font-weight:700;margin:18px 0">${esc(String(v.party).toUpperCase())}</div>
+  <table>
+   <colgroup><col style="width:292px"><col style="width:65px"><col style="width:104px"><col style="width:65px"><col style="width:124px"></colgroup>
+   <tr style="height:46px"><th style="${C}">Particulars</th><th style="${C}">SAC<br>CODE</th><th style="${C}">Quantity</th><th style="${C}">Rate</th><th style="${C}">Amount</th></tr>
+   <tr style="height:220px"><td style="vertical-align:top;padding-top:12px"><div>${br(v.service)}</div>${v.per?`<div style="margin-top:14px">${esc(v.per)}</div>`:''}<div style="margin-top:14px;font-weight:700">(${esc(words(v.total))})</div><div style="margin-top:14px;font-weight:700">${br(c.bank)}</div></td><td></td><td style="vertical-align:top;${C};padding-top:${pad}px">${v.area?A(v.area)+' Sq.Ft.':''}</td><td style="vertical-align:top;${C};padding-top:${pad}px">${v.rate?A(v.rate):''}</td><td style="vertical-align:top;${C};padding-top:${pad}px">${A(v.amount)}</td></tr>
+   ${row('TOTAL',A(v.amount))}${row('ADD: IGST @ 18%',D(v.igst))}${row('ADD: CGST @ 9%',D(v.cgst))}${row('ADD: SGST @ 9%',D(v.sgst))}${row('GRAND TOTAL',A(v.total),true)}
+  </table>
+  <div style="text-align:right;font-weight:700;margin-top:26px">FOR- ${esc(c.name.toUpperCase())}</div>
+ </div>`;
  document.body.appendChild(pg);
  try{
-  if(lh){const img=$('#lhi');if(img&&img.decode)await img.decode()}
-  const cv=await html2canvas(pg,{scale:2,backgroundColor:'#fff',useCORS:true}),doc=new jspdf.jsPDF({unit:'mm',format:'a4'});
-  doc.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297);
+  const cv=await html2canvas(pg,{scale:2,backgroundColor:lh?null:'#ffffff'});
+  const doc=new jspdf.jsPDF({unit:'mm',format:'a4'});
+  if(lh&&lhData){
+   const fmt=lhData.startsWith('data:image/png')?'PNG':'JPEG';
+   doc.addImage(lhData,fmt,0,0,210,297);
+   doc.addImage(cv.toDataURL('image/png'),'PNG',0,0,210,297);
+  }else{
+   doc.addImage(cv.toDataURL('image/jpeg',.95),'JPEG',0,0,210,297);
+  }
   const fn='Invoice-'+String(v.no).replace(/[^\w.-]+/g,'-')+(lh?'-letterhead':'-plain')+'.pdf';
   await downloadFile(fn,doc.output('blob'),'application/pdf');
   toast('PDF downloaded');
