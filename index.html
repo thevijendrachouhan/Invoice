@@ -37,7 +37,7 @@ dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);colo
 .pb{display:block;width:100%;margin-bottom:8px;text-align:left}
 </style></head><body>
 <header><h1>Super Pest Control – Billing &amp; Ledger</h1>
-<nav id="nav"><button data-t="new" class="on">New Bill</button><button data-t="inv">Invoices</button><button data-t="led">Ledger</button><button data-t="set">Settings</button></nav></header>
+<nav id="nav"><button data-t="new" class="on">New Bill</button><button data-t="ng">Non-GST Bill</button><button data-t="inv">Invoices</button><button data-t="led">Ledger</button><button data-t="set">Settings</button></nav></header>
 <main>
 <section id="t-new">
  <div class="card"><div class="grid">
@@ -55,6 +55,20 @@ dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);colo
  <div class="card"><div id="calc"></div>
   <div class="row" style="margin-top:12px"><button class="btn" id="save">Save invoice</button><button class="btn s" id="savep">Save &amp; get PDF</button><button class="btn s" id="clr">Clear</button></div><div id="msg" class="hint err"></div></div>
 </section>
+<section id="t-ng" hidden>
+ <div class="card"><div class="grid">
+  <div><label>Client (party) name</label><input id="ngparty" list="pl" autocomplete="off" placeholder="Start typing client name"></div>
+  <div><label>Client address</label><textarea id="ngaddr" rows="2"></textarea></div>
+  <div><label>Issue date</label><input id="ngdate" type="date"></div>
+  <div><label>Invoice number (auto, editable)</label><input id="ngno"></div>
+  <div style="grid-column:1/-1"><label>Description</label><textarea id="ngdesc" rows="3" placeholder="e.g. Pest Control Service at ... "></textarea></div>
+  <div><label>Period line (printed below description)</label><input id="ngper" placeholder="For the month Nov. 2026"></div><div><label>Quantity unit (optional, e.g. Sq.Ft.)</label><input id="ngunit"></div>
+  <div><label>Quantity / Area</label><input id="ngqty" type="number" inputmode="decimal" min="0" step="0.01"></div>
+  <div><label>Price / Rate ₹</label><input id="ngrate" type="number" inputmode="decimal" min="0" step="0.01"></div>
+  <div><label>Subtotal / Grand Total ₹ (auto = area × price, or type a fixed amount)</label><input id="ngamt" type="number" inputmode="decimal" min="0" step="0.01"></div>
+ </div></div>
+ <div class="card"><div id="ngcalc"></div><div class="row" style="margin-top:12px"><button class="btn" id="ngsave">Save invoice</button><button class="btn s" id="ngsavep">Save &amp; get PDF</button><button class="btn s" id="ngclr">Clear</button></div><div id="ngmsg" class="hint err"></div></div>
+</section>
 <section id="t-inv" hidden><div class="card"><input id="q" placeholder="Search by party, invoice no. or service"></div><div class="card tw" id="il"></div></section>
 <section id="t-led" hidden><div id="lp"></div></section>
 <section id="t-set" hidden><div class="card"><div class="grid">
@@ -62,13 +76,17 @@ dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);colo
  <div><label>Address</label><textarea id="s_addr" rows="2"></textarea></div><div><label>Your GSTIN</label><input id="s_gst" maxlength="15"></div>
  <div><label>Bank details (shown on invoice)</label><textarea id="s_bank" rows="2"></textarea></div><div><label>First invoice number (used only for the very first bill)</label><input id="s_first"></div>
  <div><label>Default SAC / HSN code</label><input id="s_sac"></div>
+ <div><label>First Non-GST invoice number</label><input id="s_fng"></div>
+ <div><label>Non-GST bank details (printed on Non-GST bills)</label><textarea id="s_bankng" rows="3"></textarea></div>
  <div><label>Letterhead Image (PNG / JPG)</label><input id="s_lh" type="file" accept="image/png,image/jpeg"><div id="lh_st" class="hint"></div></div>
 </div><div class="row" style="margin-top:12px"><button class="btn" id="s_save">Save settings</button><button class="btn s d" id="lh_clr" type="button">Remove saved letterhead</button></div>
 <p class="hint">Rule applied: party GSTIN starting with 08 (Rajasthan) → 9% CGST + 9% SGST. Any other state code → 18% IGST.</p></div>
-<div class="card"><div class="row"><button class="btn s" id="bk">Download backup (JSON)</button></div><div id="sync" class="hint"></div></div></section>
+<div class="card"><h3 style="margin-top:0">Non-GST invoice template</h3><p class="hint" id="tpl_st"></p><input id="s_tpl" type="file" accept="image/png,image/jpeg"><div class="row" style="margin-top:10px"><button class="btn s" id="tpl_clr" type="button">Back to built-in template</button></div><p class="hint">The Super Pest template is built into this page permanently. An uploaded image replaces it only until you reload the page; your invoice details are printed on it at the same positions (use a full A4 portrait image).</p></div>
+<div class="card"><div class="row"><button class="btn s" id="bk">Download backup (JSON)</button><label class="btn s" style="display:inline-block;margin:0">Restore backup<input id="rb" type="file" accept=".json,application/json" hidden></label></div><div id="sync" class="hint"></div></div></section>
 </main>
 <div class="toast" id="toast"></div>
 <dialog id="dpdf"><h3 style="margin-top:0">Download invoice PDF</h3><p id="dpt" class="hint"></p><button class="btn pb" id="pdf1">1. Plain PDF – to print on your own letterhead<div style="font-weight:400;font-size:12px">Blank header/footer area.</div></button><button class="btn pb" id="pdf2">2. PDF with letterhead – digital copy<div style="font-weight:400;font-size:12px">Your letterhead is printed behind the invoice (~500 KB).</div></button><button class="btn s" id="pdfx">Cancel</button></dialog>
+<dialog id="dep"><h3 style="margin-top:0">Edit party details</h3><label>Party name</label><input id="epn"><label style="margin-top:10px">GST number (blank for a Non-GST party)</label><input id="epg" maxlength="15" style="text-transform:uppercase"><label style="margin-top:10px">Address (used on Non-GST bills)</label><textarea id="epa" rows="2"></textarea><p class="hint">Renaming updates this party on all its invoices. Past invoices keep their original GST amounts.</p><div class="row" style="margin-top:14px"><button class="btn" id="epok">Save</button><button class="btn s" id="epno">Cancel</button></div></dialog>
 <dialog id="dlg"><h3 style="margin-top:0">Payment received</h3><p id="dp" class="hint"></p><label>Date received</label><input id="dd" type="date"><label style="margin-top:10px">Mode</label><select id="dm"><option>Bank transfer</option><option>UPI</option><option>Cash</option><option>Cheque</option></select>
 <div class="row" style="margin-top:14px"><button class="btn" id="dok">Confirm</button><button class="btn s" id="dno">Cancel</button></div></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -169,22 +187,22 @@ function loadImage(src) {
 /* ---------- store ---------- */
 let DB=null,S={parties:{},invoices:{},settings:{}};const LS='spcs_billing_v1';
 const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
-const cfg=()=>{const st=S.settings.main||{},d={name:'Super Pest Control Services',ph:'',addr:'',gst:'08CGVPS7151K1ZF',bank:'A/C- 510101005659913\nIFS CODE- UBIN0903035\n(Union Bank of India)',first:'3931',sac:'998531'},r={last:st.last};for(const k in d)r[k]=st[k]||d[k];return r};
+const cfg=()=>{const st=S.settings.main||{},d={name:'Super Pest Control Services',ph:'',addr:'',gst:'08CGVPS7151K1ZF',bank:'A/C- 510101005659913\nIFS CODE- UBIN0903035\n(Union Bank of India)',first:'3931',sac:'998531',firstNG:'2217',bankng:'A/C No. — 42418858849\nIFS Code.- SBIN0031840\n(State Bank of India)'},r={last:st.last,lastNG:st.lastNG};for(const k in d)r[k]=st[k]||d[k];return r};
 async function put(c,id,o){S[c][id]=o;render();if(DB){try{await DB.collection(c).doc(id).set(o)}catch(e){toast('Could not save – check connection')}}else saveLocal()}
 async function del(c,id){delete S[c][id];render();if(DB){try{await DB.collection(c).doc(id).delete()}catch(e){}}else saveLocal()}
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3000)}
-(async()=>{try{DB=window.claude?await window.claude.use('db'):null}catch(e){DB=null}
+(async()=>{await null;try{DB=window.claude?await window.claude.use('db'):null}catch(e){DB=null}
  if(DB){$('#sync').textContent='Synced across your devices – open this same link on phone or desktop.';
   ['parties','invoices','settings'].forEach(c=>DB.collection(c).onSnapshot(q=>{S[c]={};q.docs.forEach(d=>S[c][d.id]=d.data());render()},()=>toast('Sync error')))}
  else{try{const l=JSON.parse(localStorage.getItem(LS)||'null');if(l)S=l}catch(e){}$('#sync').textContent='Sign-in/sync unavailable: data is stored on this device only. Use backup regularly.';}
- render();fillSettings();updateLhStatus()})();
+ clearForm();clearNG();render();fillSettings();updateLhStatus()})();
 
 /* ---------- numbering ---------- */
 const bump=s=>String(s).replace(/(\d+)(\D*)$/,(m,d,t)=>String(+d+1).padStart(d.length,'0')+t);
 function nextNo(){const l=S.settings.main&&S.settings.main.last;return l?bump(l):cfg().first}
 
 /* ---------- tabs ---------- */
-document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x==b));['new','inv','led','set'].forEach(t=>$('#t-'+t).hidden=t!=b.dataset.t);if(b.dataset.t=='set'){fillSettings();updateLhStatus()}render()});
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x==b));['new','ng','inv','led','set'].forEach(t=>$('#t-'+t).hidden=t!=b.dataset.t);if(b.dataset.t=='set'){fillSettings();updateLhStatus();tplSt()}render()});
 const go=t=>document.querySelector(`#nav [data-t=${t}]`).click();
 
 /* ---------- bill form ---------- */
@@ -195,7 +213,7 @@ const GST=/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/;
 const pid=n=>n.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const findParty=n=>S.parties[pid(n)];
 function partyChg(){const n=$('#party').value,p=n.trim()&&findParty(n);
- if(p){$('#gstin').value=p.gstin;$('#gh').textContent='GST number fetched from your records.'}
+ if(p&&p.gstin){$('#gstin').value=p.gstin;$('#gh').textContent='GST number fetched from your records.'}
  else if(n.trim()){$('#gh').textContent='New party – please enter its GST number (it will be remembered).'}else $('#gh').textContent='';preview()}
 function preview(){const g=$('#gstin').value.trim().toUpperCase(),a=$('#amt').value,c=calc(a,g);
  const st=g.length>=2?(c.intra?'Rajasthan – CGST 9% + SGST 9%':'Other state – IGST 18%'):'Enter GST number to decide tax';
@@ -210,7 +228,7 @@ async function saveBill(pr){const m=$('#msg');m.textContent='';
  if(Object.entries(S.invoices).some(([k,v])=>v.no==no&&k!=editId))return m.textContent='Invoice number '+no+' already exists.';
  const c=calc(amt,g),old=editId?S.invoices[editId]:{},id=editId||'i'+Date.now();
  const inv=Object.assign({},old,{no,date,party:name,gstin:g,service:svc,area:+$('#area').value||0,rate:+$('#rate').value||0,sac:$('#sac').value.trim()||cfg().sac,per:$('#per').value.trim(),amount:amt,cgst:c.cgst,sgst:c.sgst,igst:c.igst,total:c.total,words:words(c.total),paid:!!old.paid,paidDate:old.paidDate||'',mode:old.mode||''});
- await put('parties',pid(name),{name,gstin:g});await put('invoices',id,inv);
+ await put('parties',pid(name),Object.assign({},S.parties[pid(name)]||{},{name,gstin:g}));await put('invoices',id,inv);
  if(!editId)await put('settings','main',Object.assign({},cfg(),{last:no}));
  toast('Invoice '+no+' saved');clearForm();if(pr)openPdf(id)}
 $('#save').onclick=()=>saveBill(false);$('#savep').onclick=()=>saveBill(true);$('#clr').onclick=clearForm;
@@ -218,36 +236,41 @@ $('#save').onclick=()=>saveBill(false);$('#savep').onclick=()=>saveBill(true);$(
 /* ---------- invoices list ---------- */
 $('#q').oninput=()=>render();
 function renderInv(){const q=$('#q').value.toLowerCase(),rows=Object.entries(S.invoices).filter(([k,v])=>(v.no+v.party+v.service).toLowerCase().includes(q)).sort((a,b)=>b[1].date.localeCompare(a[1].date)||b[1].no.localeCompare(a[1].no,undefined,{numeric:true}));
- $('#il').innerHTML=rows.length?`<table><tr><th>No.</th><th>Date</th><th>Party</th><th class="r">Total ₹</th><th>Status</th><th></th></tr>`+rows.map(([k,v])=>`<tr><td>${esc(v.no)}</td><td>${fd(v.date)}</td><td>${esc(v.party)}<div class="hint">${esc(v.service)}</div></td><td class="r">${inr(v.total)}</td><td>${v.paid?`<span class="pill paid">Paid ${fd(v.paidDate)}</span>`:'<span class="pill due">Unpaid</span>'}</td><td><div class="row">${v.paid?`<button class="btn s" data-a="unpay" data-k="${k}">Undo paid</button>`:`<button class="btn s" data-a="pay" data-k="${k}">Payment received</button>`}<button class="btn s" data-a="print" data-k="${k}">PDF</button><button class="btn s" data-a="edit" data-k="${k}">Edit</button><button class="btn s d" data-a="del" data-k="${k}">Delete</button></div></td></tr>`).join('')+'</table>':'<div class="hint">No invoices yet.</div>'}
+ $('#il').innerHTML=rows.length?`<table><tr><th>No.</th><th>Date</th><th>Party</th><th class="r">Total ₹</th><th>Status</th><th></th></tr>`+rows.map(([k,v])=>`<tr><td>${esc(v.no)}${v.type=='nongst'?'<div class="hint">Non-GST</div>':''}</td><td>${fd(v.date)}</td><td>${esc(v.party)}<div class="hint">${esc(v.service)}</div></td><td class="r">${inr(v.total)}</td><td>${v.paid?`<span class="pill paid">Paid ${fd(v.paidDate)}</span>`:'<span class="pill due">Unpaid</span>'}</td><td><div class="row">${v.paid?`<button class="btn s" data-a="unpay" data-k="${k}">Undo paid</button>`:`<button class="btn s" data-a="pay" data-k="${k}">Payment received</button>`}<button class="btn s" data-a="print" data-k="${k}">PDF</button><button class="btn s" data-a="edit" data-k="${k}">Edit</button><button class="btn s d" data-a="del" data-k="${k}">Delete</button></div></td></tr>`).join('')+'</table>':'<div class="hint">No invoices yet.</div>'}
 $('#il').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k,v=S.invoices[k],a=b.dataset.a;
  if(a=='print')openPdf(k);
  if(a=='pay'){$('#dp').textContent=`${v.party} – Invoice ${v.no} – ₹ ${inr(v.total)}`;$('#dd').value=today();$('#dlg').dataset.k=k;$('#dlg').showModal()}
  if(a=='unpay'&&confirm('Mark invoice '+v.no+' as unpaid again?'))put('invoices',k,Object.assign({},v,{paid:false,paidDate:'',mode:''}));
  if(a=='del'&&confirm('Delete invoice '+v.no+'? This removes it from the ledger.'))del('invoices',k);
- if(a=='edit'){editId=k;$('#party').value=v.party;$('#gstin').value=v.gstin;$('#date').value=v.date;$('#no').value=v.no;$('#amt').value=v.amount;$('#svc').value=v.service;$('#area').value=v.area||'';$('#rate').value=v.rate||'';$('#sac').value=v.sac||cfg().sac;$('#per').value=v.per||'';perAuto=false;$('#save').textContent='Update invoice';$('#gh').textContent='';go('new');preview()}};
+ if(a=='edit')editInv(k)};
 $('#dno').onclick=()=>$('#dlg').close();
 $('#dok').onclick=()=>{const k=$('#dlg').dataset.k,d=$('#dd').value;if(!d)return;put('invoices',k,Object.assign({},S.invoices[k],{paid:true,paidDate:d,mode:$('#dm').value}));$('#dlg').close();toast('Payment recorded in ledger')};
 
 /* ---------- ledger ---------- */
 let LP=null;
-function lines(p){const L=[];Object.values(S.invoices).filter(v=>pid(v.party)==p).forEach(v=>{L.push({d:v.date,t:'Invoice '+v.no+' – '+v.service,dr:v.total,cr:0});if(v.paid)L.push({d:v.paidDate,t:'Payment received ('+(v.mode||'')+') – Inv '+v.no,dr:0,cr:v.total})});
+function lines(p){const L=[];Object.entries(S.invoices).filter(([k,v])=>pid(v.party)==p).forEach(([k,v])=>{L.push({k,d:v.date,t:'Invoice '+v.no+' – '+v.service,dr:v.total,cr:0});if(v.paid)L.push({k,pay:1,d:v.paidDate,t:'Payment received ('+(v.mode||'')+') – Inv '+v.no,dr:0,cr:v.total})});
  L.sort((a,b)=>a.d.localeCompare(b.d)||(b.dr?1:0)-(a.dr?1:0));let bal=0;L.forEach(l=>{bal=r2(bal+l.dr-l.cr);l.bal=bal});return L}
 function renderLed(){const ps=Object.entries(S.parties);
  if(!LP){const rows=ps.map(([k,p])=>{const L=lines(k);return{k,p,bal:L.length?L[L.length-1].bal:0}}).sort((a,b)=>b.bal-a.bal),tot=rows.reduce((s,r)=>s+r.bal,0);
   $('#lp').innerHTML=`<div class="card"><div class="sum g" style="border:0;margin:0;padding:0"><span>Total outstanding</span><span>₹ ${inr(tot)}</span></div></div>`+(rows.map(r=>`<div class="card pc" data-k="${r.k}"><div class="sum"><b>${esc(r.p.name)}</b><b style="color:${r.bal>0?'var(--wn)':'var(--pr)'}">₹ ${inr(r.bal)} ${r.bal>0?'due':''}</b></div><div class="hint">${esc(r.p.gstin)}</div></div>`).join('')||'<div class="hint">Ledgers appear here automatically once you save a bill.</div>')}
  else{const p=S.parties[LP]||{name:LP,gstin:''},L=lines(LP),b=L.length?L[L.length-1].bal:0;
-  $('#lp').innerHTML=`<div class="row" style="margin-bottom:10px"><button class="btn s" id="lb">← All parties</button><button class="btn s" id="lcsv">Download CSV</button></div><div class="card tw"><h3 style="margin:0">${esc(p.name)}</h3><div class="hint">${esc(p.gstin)}</div><table><tr><th>Date</th><th>Particulars</th><th class="r">Debit ₹</th><th class="r">Credit ₹</th><th class="r">Balance ₹</th></tr>`+L.map(l=>`<tr><td>${fd(l.d)}</td><td>${esc(l.t)}</td><td class="r">${l.dr?inr(l.dr):''}</td><td class="r">${l.cr?inr(l.cr):''}</td><td class="r">${inr(l.bal)}</td></tr>`).join('')+`<tr><th colspan="4" class="r">Closing balance (due from party)</th><th class="r">${inr(b)}</th></tr></table></div>`;
-  $('#lb').onclick=()=>{LP=null;renderLed()};
+  $('#lp').innerHTML=`<div class="row" style="margin-bottom:10px"><button class="btn s" id="lb">← All parties</button><button class="btn s" id="lcsv">Download CSV</button><button class="btn s" id="lep">Edit party details</button></div><div class="card tw"><h3 style="margin:0">${esc(p.name)}</h3><div class="hint">${esc(p.gstin)}</div><table><tr><th>Date</th><th>Particulars</th><th class="r">Debit ₹</th><th class="r">Credit ₹</th><th class="r">Balance ₹</th><th></th></tr>`+L.map(l=>`<tr><td>${fd(l.d)}</td><td>${esc(l.t)}</td><td class="r">${l.dr?inr(l.dr):''}</td><td class="r">${l.cr?inr(l.cr):''}</td><td class="r">${inr(l.bal)}</td><td><div class="row">${l.pay?`<button class="btn s" data-a="epay" data-k="${l.k}">Edit</button><button class="btn s d" data-a="rpay" data-k="${l.k}">Remove</button>`:`<button class="btn s" data-a="einv" data-k="${l.k}">Edit</button>`}</div></td></tr>`).join('')+`<tr><th colspan="4" class="r">Closing balance (due from party)</th><th class="r">${inr(b)}</th><th></th></tr></table></div>`;
+  $('#lb').onclick=()=>{LP=null;renderLed()};$('#lep').onclick=()=>editParty(LP);
   $('#lcsv').onclick=async()=>{const csv='Date,Particulars,Debit,Credit,Balance\n'+L.map(l=>[fd(l.d),'"'+l.t.replace(/"/g,'""')+'"',l.dr,l.cr,l.bal].join(',')).join('\n');try{await downloadFile('ledger-'+pid(p.name)+'.csv',csv,'text/csv;charset=utf-8');toast('CSV downloaded')}catch(e){toast('Download cancelled')}}}}
-$('#lp').onclick=e=>{const c=e.target.closest('.pc');if(c){LP=c.dataset.k;renderLed()}};
+$('#lp').onclick=e=>{const b=e.target.closest('button[data-a]');
+ if(b){const k=b.dataset.k,v=S.invoices[k],a=b.dataset.a;
+  if(a=='einv')editInv(k);
+  if(a=='epay'){$('#dp').textContent=`${v.party} – Invoice ${v.no} – ₹ ${inr(v.total)}`;$('#dd').value=v.paidDate||today();$('#dm').value=v.mode||'Bank transfer';$('#dlg').dataset.k=k;$('#dlg').showModal()}
+  if(a=='rpay'&&confirm('Remove this payment entry? Invoice '+v.no+' will show as unpaid.'))put('invoices',k,Object.assign({},v,{paid:false,paidDate:'',mode:''}));return}
+ const c=e.target.closest('.pc');if(c){LP=c.dataset.k;renderLed()}};
 $('#bk').onclick=async()=>{try{await downloadFile('billing-backup.json',JSON.stringify(S,null,2),'application/json');toast('Backup downloaded')}catch(e){toast('Download cancelled')}};
 
 /* ---------- settings ---------- */
-function fillSettings(){const c=cfg();$('#s_name').value=c.name;$('#s_ph').value=c.ph;$('#s_addr').value=c.addr;$('#s_gst').value=c.gst;$('#s_bank').value=c.bank;$('#s_first').value=c.first;$('#s_sac').value=c.sac}
-$('#s_save').onclick=async()=>{await put('settings','main',Object.assign({},cfg(),S.settings.main||{},{name:$('#s_name').value,ph:$('#s_ph').value,addr:$('#s_addr').value,gst:$('#s_gst').value.toUpperCase(),bank:$('#s_bank').value,first:$('#s_first').value||'3931',sac:$('#s_sac').value||'998531'}));toast('Settings saved')};
+function fillSettings(){const c=cfg();$('#s_name').value=c.name;$('#s_ph').value=c.ph;$('#s_addr').value=c.addr;$('#s_gst').value=c.gst;$('#s_bank').value=c.bank;$('#s_first').value=c.first;$('#s_sac').value=c.sac;$('#s_fng').value=c.firstNG;$('#s_bankng').value=c.bankng}
+$('#s_save').onclick=async()=>{await put('settings','main',Object.assign({},cfg(),S.settings.main||{},{name:$('#s_name').value,ph:$('#s_ph').value,addr:$('#s_addr').value,gst:$('#s_gst').value.toUpperCase(),bank:$('#s_bank').value,first:$('#s_first').value||'3931',sac:$('#s_sac').value||'998531',firstNG:$('#s_fng').value||'2217',bankng:$('#s_bankng').value}));toast('Settings saved')};
 
 /* ---------- PDF (uniform 1px borders, full fit, +2 lines top gap, ~400-700 KB) ---------- */
-function openPdf(k){const v=S.invoices[k];$('#dpt').textContent='Invoice '+v.no+' – '+v.party;$('#dpdf').dataset.k=k;$('#dpdf').showModal()}
+function openPdf(k){const v=S.invoices[k];if(v.type=='nongst')return makeNG(k);$('#dpt').textContent='Invoice '+v.no+' – '+v.party;$('#dpdf').dataset.k=k;$('#dpdf').showModal()}
 $('#pdfx').onclick=()=>$('#dpdf').close();
 $('#pdf1').onclick=()=>makePdf($('#dpdf').dataset.k,false);$('#pdf2').onclick=()=>makePdf($('#dpdf').dataset.k,true);
 
@@ -310,8 +333,83 @@ async function makePdf(k,lh){
  }finally{pg.remove()}
 }
 
+/* ---------- edit invoice (used by Invoices + Ledger) ---------- */
+function editInv(k){const v=S.invoices[k];
+ if(v.type=='nongst'){editNG=k;$('#ngparty').value=v.party;$('#ngaddr').value=v.addr||'';$('#ngdate').value=v.date;$('#ngno').value=v.no;$('#ngdesc').value=v.service;$('#ngper').value=v.per||'';$('#ngunit').value=v.unit||'';ngAuto=false;$('#ngqty').value=v.area||'';$('#ngrate').value=v.rate||'';$('#ngamt').value=v.amount;$('#ngsave').textContent='Update invoice';go('ng');ngPrev();return}
+ editId=k;$('#party').value=v.party;$('#gstin').value=v.gstin;$('#date').value=v.date;$('#no').value=v.no;$('#amt').value=v.amount;$('#svc').value=v.service;$('#area').value=v.area||'';$('#rate').value=v.rate||'';$('#sac').value=v.sac||cfg().sac;$('#per').value=v.per||'';perAuto=false;$('#save').textContent='Update invoice';$('#gh').textContent='';go('new');preview()}
+function editParty(key){const p=S.parties[key]||{name:key,gstin:'',addr:''};$('#epn').value=p.name;$('#epg').value=p.gstin||'';$('#epa').value=p.addr||'';$('#dep').dataset.k=key;$('#dep').showModal()}
+$('#epno').onclick=()=>$('#dep').close();
+$('#epok').onclick=async()=>{const key=$('#dep').dataset.k,n=$('#epn').value.trim(),g=$('#epg').value.trim().toUpperCase();
+ if(!n)return toast('Enter party name');if(g&&!GST.test(g))return toast('Invalid GST number');
+ const nk=pid(n);if(nk!=key&&S.parties[nk])return toast('A party with this name already exists');
+ for(const [k,v] of Object.entries(S.invoices))if(pid(v.party)==key&&v.party!=n)await put('invoices',k,Object.assign({},v,{party:n}));
+ if(nk!=key)await del('parties',key);
+ await put('parties',nk,{name:n,gstin:g,addr:$('#epa').value.trim()});LP=nk;$('#dep').close();toast('Party updated');renderLed()};
+/* ---------- Non-GST bill ---------- */
+let editNG=null,TPL=null,ngAuto=true;
+const nextNoNG=()=>{const l=S.settings.main&&S.settings.main.lastNG;return l?bump(l):cfg().firstNG};
+function ngPrev(){const a=+$('#ngamt').value||0;$('#ngcalc').innerHTML=`<div class="sum g" style="border:0;margin:0;padding:0"><span>Grand Total (no GST)</span><span>₹ ${inr(a)}</span></div><div class="hint">${esc(words(a))}</div>`}
+$('#ngparty').addEventListener('input',()=>{const p=findParty($('#ngparty').value);if(p&&p.addr)$('#ngaddr').value=p.addr});
+['ngqty','ngrate'].forEach(i=>$('#'+i).addEventListener('input',()=>{const a=+$('#ngqty').value,r=+$('#ngrate').value;if(a>0&&r>0)$('#ngamt').value=r2(a*r);ngPrev()}));
+$('#ngamt').addEventListener('input',ngPrev);
+function autoNgPer(){const dv=$('#ngdate').value;if(ngAuto&&dv){const p=dv.split('-');$('#ngper').value='For the month '+MON[+p[1]-1]+' '+p[0]}}
+$('#ngdate').addEventListener('change',autoNgPer);$('#ngper').addEventListener('input',()=>ngAuto=false);
+function clearNG(){editNG=null;['ngparty','ngaddr','ngdesc','ngqty','ngrate','ngamt','ngunit','ngper'].forEach(i=>$('#'+i).value='');$('#ngdate').value=today();ngAuto=true;autoNgPer();$('#ngno').value=nextNoNG();$('#ngmsg').textContent='';$('#ngsave').textContent='Save invoice';ngPrev()}
+async function saveNG(pr){const m=$('#ngmsg');m.textContent='';
+ const name=$('#ngparty').value.trim(),date=$('#ngdate').value,no=$('#ngno').value.trim(),amt=Number($('#ngamt').value),svc=$('#ngdesc').value.trim();
+ if(!name)return m.textContent='Enter client name.';if(!date)return m.textContent='Select date.';if(!no)return m.textContent='Enter invoice number.';if(!(amt>0))return m.textContent='Enter amount (or area and price).';if(!svc)return m.textContent='Enter description.';
+ if(Object.entries(S.invoices).some(([k,v])=>v.no==no&&k!=editNG))return m.textContent='Invoice number '+no+' already exists.';
+ const old=editNG?S.invoices[editNG]:{},id=editNG||'i'+Date.now(),addr=$('#ngaddr').value.trim();
+ const inv=Object.assign({},old,{type:'nongst',no,date,party:name,addr,per:$('#ngper').value.trim(),unit:$('#ngunit').value.trim(),service:svc,area:+$('#ngqty').value||0,rate:+$('#ngrate').value||0,amount:amt,cgst:0,sgst:0,igst:0,total:amt,words:words(amt),paid:!!old.paid,paidDate:old.paidDate||'',mode:old.mode||''});
+ await put('parties',pid(name),Object.assign({gstin:''},S.parties[pid(name)]||{},{name,addr}));await put('invoices',id,inv);
+ if(!editNG)await put('settings','main',Object.assign({},cfg(),{lastNG:no}));
+ toast('Invoice '+no+' saved');clearNG();if(pr)makeNG(id)}
+$('#ngsave').onclick=()=>saveNG(false);$('#ngsavep').onclick=()=>saveNG(true);$('#ngclr').onclick=clearNG;
+function tplSt(){$('#tpl_st').textContent=TPL?'Using a TEMPORARY template (until you reload this page).':'Using the built-in Super Pest template (permanent).'}
+$('#s_tpl').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{TPL=r.result;tplSt();toast('Temporary template active')};r.readAsDataURL(f)});
+$('#tpl_clr').onclick=()=>{TPL=null;$('#s_tpl').value='';tplSt();toast('Built-in template restored')};
+$('#rb').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(!d.invoices)throw 0;if(!confirm('Replace the data on this device with this backup?'))return;
+ S={parties:d.parties||{},invoices:d.invoices||{},settings:d.settings||{}};saveLocal();clearForm();clearNG();render();toast('Backup restored')}catch(x){toast('Not a valid backup file')}};
+/* Non-GST PDF: A4 page 924x1308 px; geometry measured from the supplied filled Non-GST sample */
+async function makeNG(k){const v=S.invoices[k],c=cfg();
+ if(!window.html2canvas||!window.jspdf)return toast('PDF library did not load – check internet and retry');
+ toast('Preparing PDF…');
+ const A=n=>Number.isInteger(n)?n.toLocaleString('en-IN'):inr(n),br=t=>esc(t).replace(/\n/g,'<br>');
+ const P=(l,t,w,h,x,st)=>`<div style="position:absolute;left:${l}px;top:${t}px;${w?'width:'+w+'px;':''}${h?'height:'+h+'px;':''}${st||''}">${x}</div>`,B=(l,t,w,h,st)=>P(l,t,w,h,'',st);
+ const G='#023436',ic=(cx,cy,d)=>P(cx-11,cy-11,22,22,`<svg viewBox="0 0 24 24" width="12" height="12" style="display:block;margin:5px"><path d="${d}" fill="#fff"/></svg>`,`background:${G};border-radius:50%`);
+ const PH='M6.6 10.8a15 15 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11 11 0 003.5.6 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.2.2 2.4.6 3.5a1 1 0 01-.25 1z',PN='M12 2a7 7 0 00-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 00-7-7zm0 9.5A2.5 2.5 0 1112 6.5a2.5 2.5 0 010 5z',ML='M3 5h18a1 1 0 011 1v.5l-10 6.5L2 6.5V6a1 1 0 011-1zM2 9l10 6.5L22 9v9a1 1 0 01-1 1H3a1 1 0 01-1-1z';
+ const F='font-size:18px;line-height:24px',R='text-align:right;font-size:15px;letter-spacing:-.2px;line-height:22px',K='background:#000',BX='border:1.5px solid #000;box-sizing:border-box',H='text-align:center;line-height:41px;font-size:18px';
+ const fix=TPL?'':B(0,0,924,232,'background:#f8faef')+B(80,231,780,1,K)+
+  P(93,75,300,90,'<span style="color:#79b82a">SUPER</span> PEST<br>CONTROL<br>SERVICES','font:800 31.5px/28.5px Arial,Helvetica,sans-serif;letter-spacing:-1px')+
+  P(285,108,275,22,'+91 98280-66990',R)+ic(585,119,PH)+P(285,144,275,22,'82/270, Sec-8, Pratap Nagar, Jaipur',R)+ic(585,155,PN)+
+  P(532,108,275,22,'+91 79765-72984',R)+ic(841,119,PH)+P(532,144,275,22,'admin@superpest.in',R)+ic(841,155,ML)+
+  P(109,283,110,24,'Invoice No:',F)+P(495,283,100,24,'Issue Date:',F+';text-align:right')+B(610,277,231,36,BX)+
+  P(109,349,100,24,'Client:',F)+P(505,349,100,24,'Address:',F)+B(109,394,325,87,BX)+B(520,394,321,87,BX)+
+  P(109,520,300,60,'Invoice','font-size:48px;line-height:60px')+
+  B(109,619,738,438,'border:1px solid #000;box-sizing:border-box')+B(109,660,738,1,K)+B(109,1014,738,1,K)+B(462,619,1,395,K)+B(590,619,1,395,K)+B(719,619,1,438,K)+
+  P(109,619,353,41,'Description',H)+P(462,619,128,41,'Quantity',H)+P(590,619,129,41,'Price',H)+P(719,619,128,41,'Subtotal',H)+
+  P(109,1014,567,43,'Grand Total','text-align:right;line-height:43px;font-size:18px')+
+  `<svg style="position:absolute;left:0;top:1225px" width="924" height="83" viewBox="0 0 924 83"><path d="M0 0Q80 40 220 58T440 66T660 58T924 27V83H0Z" fill="#69736b"/></svg>`;
+ const Q='text-align:center;font-size:18px;line-height:24px',dt=v.date.split('-').reverse().join('/');
+ const body=`<div>${br(v.service)}</div>`+(v.per?`<div style="margin-top:19px">${esc(v.per)}</div>`:'')+`<div style="margin-top:31px">(${esc(words(v.total))})</div><div style="margin:23px 0 0 -27px;width:330px;text-align:center;line-height:25.5px">${br(c.bankng)}</div>`;
+ const data=P(226,283,100,24,esc(v.no),F+';color:#ff3131')+P(610,277,231,36,dt,'text-align:center;line-height:36px;font-size:18px')+
+  P(126,411,300,64,esc(v.party),F)+P(525,406,311,70,br(v.addr||''),F+';text-align:center')+
+  P(136,701,293,310,body,'font-size:18px;line-height:26px;overflow:hidden')+
+  P(462,788,128,24,v.area?A(v.area)+(v.unit?' '+esc(v.unit):''):'',Q)+P(590,788,129,24,v.rate?A(v.rate):'',Q)+P(719,838,128,24,A(v.amount),Q)+
+  P(719,1014,128,43,A(v.total),'text-align:center;line-height:43px;font-size:18px')+
+  P(449,1138,400,24,'For - Super Pest Control Services','text-align:right;font-size:18px;line-height:24px');
+ const pg=document.createElement('div');
+ pg.style.cssText='position:fixed;left:-10000px;top:0;width:924px;height:1308px;overflow:hidden;color:#000;font-family:Helvetica,Arial,sans-serif;background:'+(TPL?`url("${TPL}") 0 0/924px 1308px no-repeat #fff`:'#fff');
+ pg.innerHTML=fix+data;document.body.appendChild(pg);
+ try{const cv=await html2canvas(pg,{scale:2,backgroundColor:'#ffffff'}),doc=new jspdf.jsPDF({unit:'mm',format:'a4',compress:true});
+  doc.addImage(cv.toDataURL('image/jpeg',.9),'JPEG',0,0,210,297,undefined,'FAST');
+  await downloadFile('Invoice-'+String(v.no).replace(/[^\w.-]+/g,'-')+'-nongst.pdf',doc.output('blob'),'application/pdf');toast('PDF downloaded')}
+ catch(e){console.error(e);toast(e&&e.code=='declined'?'Download cancelled':'Could not create/download PDF')}
+ finally{pg.remove()}}
+
 function render(){$('#pl').innerHTML=Object.values(S.parties).map(p=>`<option value="${esc(p.name)}">`).join('');
  if(!editId&&!$('#no').value)$('#no').value=nextNo();
+ if(!editNG&&!$('#ngno').value)$('#ngno').value=nextNoNG();
  renderInv();renderLed()}
-clearForm();
+clearForm();clearNG();tplSt();
 </script></body></html>
