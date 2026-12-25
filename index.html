@@ -215,11 +215,15 @@ $('#date').addEventListener('change',autoPer);$('#per').addEventListener('input'
 const GST=/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/;
 const pid=n=>n.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const oneL=a=>String(a||'').replace(/\s*\n\s*/g,', ');
-const findParty=n=>{const k=pid(n);if(S.parties[k])return S.parties[k];let r=null;Object.values(S.invoices).forEach(v=>{if(pid(v.party)==k&&(!r||v.date>=r.d))r={d:v.date,name:v.party,gstin:v.gstin||'',addr:v.addr||''}});return r&&{name:r.name,gstin:r.gstin,addr:r.addr}};
+const SVC_DEF='Pest Control Service done in your Branch Premises at _ locations in Rajasthan.';
+const findParty=n=>{const k=pid(n),base=S.parties[k]||null;let g=null,ng=null;
+ Object.values(S.invoices).forEach(v=>{if(pid(v.party)!=k)return;if(v.type=='nongst'){if(!ng||v.date>=ng.date)ng=v}else if(!g||v.date>=g.date)g=v});
+ const last=g&&ng?(g.date>=ng.date?g:ng):(g||ng);if(!base&&!last)return null;
+ return Object.assign({name:last?last.party:'',gstin:last&&last.gstin||'',addr:last&&last.addr||''},base||{},{svc:(g&&g.service)||(base&&base.svc)||'',nsvc:(ng&&ng.service)||(base&&base.nsvc)||''})};
 let pfilled=false;
 function partyChg(){const n=$('#party').value,p=n.trim()&&findParty(n);
- if(p){$('#gaddr').value=p.addr||'';if(p.gstin){$('#gstin').value=p.gstin;$('#gh').textContent='Party found – GST number and address filled from your records.'}else $('#gh').textContent='Party found (no GST number saved) – please enter it.';pfilled=true}
- else{if(pfilled){$('#gstin').value='';$('#gaddr').value='';pfilled=false}$('#gh').textContent=n.trim()?'New party – please enter its GST number (it will be remembered).':''}preview()}
+ if(p){$('#gaddr').value=p.addr||'';$('#svc').value=p.svc||SVC_DEF;if(p.gstin){$('#gstin').value=p.gstin;$('#gh').textContent='Party found – GST number and address filled from your records.'}else $('#gh').textContent='Party found (no GST number saved) – please enter it.';pfilled=true}
+ else{if(pfilled){$('#gstin').value='';$('#gaddr').value='';$('#svc').value=SVC_DEF;pfilled=false}$('#gh').textContent=n.trim()?'New party – please enter its GST number (it will be remembered).':''}preview()}
 function preview(){const g=$('#gstin').value.trim().toUpperCase(),a=$('#amt').value,c=calc(a,g);
  const st=g.length>=2?(c.intra?'Rajasthan – CGST 9% + SGST 9%':'Other state – IGST 18%'):'Enter GST number to decide tax';
  $('#calc').innerHTML=`<div class="hint">${st}</div><div class="sum"><span>Amount</span><b>₹ ${inr(a)}</b></div>`+(c.intra?`<div class="sum"><span>CGST 9%</span><span>₹ ${inr(c.cgst)}</span></div><div class="sum"><span>SGST 9%</span><span>₹ ${inr(c.sgst)}</span></div>`:`<div class="sum"><span>IGST 18%</span><span>₹ ${inr(c.igst)}</span></div>`)+`<div class="sum g"><span>Grand Total</span><span>₹ ${inr(c.total)}</span></div><div class="hint">${esc(words(c.total))}</div>`}
@@ -233,7 +237,7 @@ async function saveBill(pr){const m=$('#msg');m.textContent='';
  if(Object.entries(S.invoices).some(([k,v])=>v.no==no&&k!=editId))return m.textContent='Invoice number '+no+' already exists.';
  const c=calc(amt,g),old=editId?S.invoices[editId]:{},id=editId||'i'+Date.now();
  const inv=Object.assign({},old,{no,date,party:name,gstin:g,addr:$('#gaddr').value.trim(),service:svc,area:+$('#area').value||0,rate:+$('#rate').value||0,sac:$('#sac').value.trim()||cfg().sac,per:$('#per').value.trim(),amount:amt,cgst:c.cgst,sgst:c.sgst,igst:c.igst,total:c.total,words:words(c.total),paid:!!old.paid,paidDate:old.paidDate||'',mode:old.mode||''});
- await put('parties',pid(name),Object.assign({},S.parties[pid(name)]||{},{name,gstin:g,addr:$('#gaddr').value.trim()}));await put('invoices',id,inv);
+ await put('parties',pid(name),Object.assign({},S.parties[pid(name)]||{},{name,gstin:g,addr:$('#gaddr').value.trim(),svc}));await put('invoices',id,inv);
  if(!editId)await put('settings','main',Object.assign({},cfg(),{last:no}));
  toast('Invoice '+no+' saved');clearForm();if(pr)openPdf(id)}
 $('#save').onclick=()=>saveBill(false);$('#savep').onclick=()=>saveBill(true);$('#clr').onclick=clearForm;
@@ -353,15 +357,19 @@ function editParty(key){const p=S.parties[key]||{name:key,gstin:'',addr:''};$('#
 $('#epno').onclick=()=>$('#dep').close();
 $('#epok').onclick=async()=>{const key=$('#dep').dataset.k,n=$('#epn').value.trim(),g=$('#epg').value.trim().toUpperCase();
  if(!n)return toast('Enter party name');if(g&&!GST.test(g))return toast('Invalid GST number');
- const nk=pid(n);if(nk!=key&&S.parties[nk])return toast('A party with this name already exists');
+ const nk=pid(n),old=Object.assign({},S.parties[key]||{});if(nk!=key&&S.parties[nk])return toast('A party with this name already exists');
  for(const [k,v] of Object.entries(S.invoices))if(pid(v.party)==key&&v.party!=n)await put('invoices',k,Object.assign({},v,{party:n}));
  if(nk!=key)await del('parties',key);
- await put('parties',nk,{name:n,gstin:g,addr:$('#epa').value.trim()});LP=nk;$('#dep').close();toast('Party updated');renderLed()};
+ await put('parties',nk,Object.assign({},old,{name:n,gstin:g,addr:$('#epa').value.trim()}));LP=nk;$('#dep').close();toast('Party updated');renderLed()};
 /* ---------- Non-GST bill ---------- */
 let editNG=null,TPL=null,ngAuto=true;
 const nextNoNG=()=>{const l=S.settings.main&&S.settings.main.lastNG;return l?bump(l):cfg().firstNG};
 function ngPrev(){const a=+$('#ngamt').value||0;$('#ngcalc').innerHTML=`<div class="sum g" style="border:0;margin:0;padding:0"><span>Grand Total (no GST)</span><span>₹ ${inr(a)}</span></div><div class="hint">${esc(words(a))}</div>`}
-$('#ngparty').addEventListener('input',()=>{const p=findParty($('#ngparty').value);if(p&&p.addr)$('#ngaddr').value=p.addr});
+let ngFilled=false;const NGDEF='Pest Control Service done in your Branch Premises at _ locations in Rajasthan.';
+function ngPartyChg(){const n=$('#ngparty').value,p=n.trim()&&findParty(n);
+ if(p){$('#ngaddr').value=p.addr||'';$('#ngdesc').value=p.nsvc||p.svc||NGDEF;ngFilled=true}
+ else if(ngFilled){$('#ngaddr').value='';$('#ngdesc').value=NGDEF;ngFilled=false}}
+$('#ngparty').addEventListener('input',ngPartyChg);$('#ngparty').addEventListener('change',ngPartyChg);
 ['ngqty','ngrate'].forEach(i=>$('#'+i).addEventListener('input',()=>{const a=+$('#ngqty').value,r=+$('#ngrate').value;if(a>0&&r>0)$('#ngamt').value=r2(a*r);ngPrev()}));
 $('#ngamt').addEventListener('input',ngPrev);
 function autoNgPer(){const dv=$('#ngdate').value;if(ngAuto&&dv){const p=dv.split('-');$('#ngper').value='For the month '+MON[+p[1]-1]+' '+p[0]}}
@@ -373,7 +381,7 @@ async function saveNG(pr){const m=$('#ngmsg');m.textContent='';
  if(Object.entries(S.invoices).some(([k,v])=>v.no==no&&k!=editNG))return m.textContent='Invoice number '+no+' already exists.';
  const old=editNG?S.invoices[editNG]:{},id=editNG||'i'+Date.now(),addr=$('#ngaddr').value.trim();
  const inv=Object.assign({},old,{type:'nongst',no,date,party:name,addr,per:$('#ngper').value.trim(),unit:$('#ngunit').value.trim(),service:svc,area:+$('#ngqty').value||0,rate:+$('#ngrate').value||0,amount:amt,cgst:0,sgst:0,igst:0,total:amt,words:words(amt),paid:!!old.paid,paidDate:old.paidDate||'',mode:old.mode||''});
- await put('parties',pid(name),Object.assign({gstin:''},S.parties[pid(name)]||{},{name,addr}));await put('invoices',id,inv);
+ await put('parties',pid(name),Object.assign({gstin:''},S.parties[pid(name)]||{},{name,addr,nsvc:svc}));await put('invoices',id,inv);
  if(!editNG)await put('settings','main',Object.assign({},cfg(),{lastNG:no}));
  toast('Invoice '+no+' saved');clearNG();if(pr)makeNG(id)}
 $('#ngsave').onclick=()=>saveNG(false);$('#ngsavep').onclick=()=>saveNG(true);$('#ngclr').onclick=clearNG;
