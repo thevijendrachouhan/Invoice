@@ -43,7 +43,7 @@ dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);colo
  <div class="card"><div class="grid">
   <div><label>Party name</label><input id="party" list="pl" autocomplete="off" placeholder="Start typing party name"><datalist id="pl"></datalist></div>
   <div><label>GST number of party</label><input id="gstin" maxlength="15" style="text-transform:uppercase" placeholder="e.g. 08ABCDE1234F1Z5"><div id="gh" class="hint"></div></div>
-  <div style="grid-column:1/-1"><label>Party address (optional – printed on one line under party name)</label><input id="gaddr" placeholder="e.g. B22 Second floor, Gazipur, Delhi-110096"></div>
+  <div style="grid-column:1/-1"><label>Party address (optional – press Enter for a new line)</label><textarea id="gaddr" rows="3" placeholder="B22 Second floor&#10;Gazipur, Delhi-110096"></textarea></div>
   <div><label>Billing date</label><input id="date" type="date"></div>
   <div><label>Invoice number (auto, editable)</label><input id="no"></div>
   <div><label>Area (Sq.Ft.)</label><input id="area" type="number" inputmode="decimal" min="0" step="0.01"></div>
@@ -216,7 +216,7 @@ const oneL=a=>String(a||'').replace(/\s*\n\s*/g,', ');
 const findParty=n=>{const k=pid(n);if(S.parties[k])return S.parties[k];let r=null;Object.values(S.invoices).forEach(v=>{if(pid(v.party)==k&&(!r||v.date>=r.d))r={d:v.date,name:v.party,gstin:v.gstin||'',addr:v.addr||''}});return r&&{name:r.name,gstin:r.gstin,addr:r.addr}};
 let pfilled=false;
 function partyChg(){const n=$('#party').value,p=n.trim()&&findParty(n);
- if(p){$('#gaddr').value=oneL(p.addr);if(p.gstin){$('#gstin').value=p.gstin;$('#gh').textContent='Party found – GST number and address filled from your records.'}else $('#gh').textContent='Party found (no GST number saved) – please enter it.';pfilled=true}
+ if(p){$('#gaddr').value=p.addr||'';if(p.gstin){$('#gstin').value=p.gstin;$('#gh').textContent='Party found – GST number and address filled from your records.'}else $('#gh').textContent='Party found (no GST number saved) – please enter it.';pfilled=true}
  else{if(pfilled){$('#gstin').value='';$('#gaddr').value='';pfilled=false}$('#gh').textContent=n.trim()?'New party – please enter its GST number (it will be remembered).':''}preview()}
 function preview(){const g=$('#gstin').value.trim().toUpperCase(),a=$('#amt').value,c=calc(a,g);
  const st=g.length>=2?(c.intra?'Rajasthan – CGST 9% + SGST 9%':'Other state – IGST 18%'):'Enter GST number to decide tax';
@@ -302,7 +302,7 @@ async function makePdf(k,lh){
    <div>GSTIN: ${esc(c.gst)}<br>SAC/ HSN CODE: ${esc(v.sac||c.sac)}<br>State Code: ${esc(c.gst.slice(0,2))}<br>Party GSTIN NO.: ${esc(v.gstin)}<br>Invoice no.: <b>${esc(v.no)}</b></div>
    <div>Date- <b>${dt}</b></div>
   </div>
-  <div style="margin:18px 0 20px"><div>${esc(String(v.party).toUpperCase())}</div>${(v.addr||(S.parties[pid(v.party)]||{}).addr)?`<div>${esc(oneL(v.addr||S.parties[pid(v.party)].addr))}</div>`:''}</div>
+  <div style="margin:18px 0 20px"><div>${esc(String(v.party).toUpperCase())}</div>${(v.addr||(S.parties[pid(v.party)]||{}).addr)?`<div>${br(v.addr||S.parties[pid(v.party)].addr)}</div>`:''}</div>
   <table>
    <colgroup><col style="width:290px"><col style="width:65px"><col style="width:104px"><col style="width:65px"><col style="width:124px"></colgroup>
    <tr style="height:46px"><th style="${C}">Particulars</th><th style="${C}">SAC<br>CODE</th><th style="${C}">Quantity</th><th style="${C}">Rate</th><th style="${C}">Amount</th></tr>
@@ -339,7 +339,7 @@ async function makePdf(k,lh){
 /* ---------- edit invoice (used by Invoices + Ledger) ---------- */
 function editInv(k){const v=S.invoices[k];
  if(v.type=='nongst'){editNG=k;$('#ngparty').value=v.party;$('#ngaddr').value=v.addr||'';$('#ngdate').value=v.date;$('#ngno').value=v.no;$('#ngdesc').value=v.service;$('#ngper').value=v.per||'';$('#ngunit').value=v.unit||'';ngAuto=false;$('#ngqty').value=v.area||'';$('#ngrate').value=v.rate||'';$('#ngamt').value=v.amount;$('#ngsave').textContent='Update invoice';go('ng');ngPrev();return}
- editId=k;$('#party').value=v.party;$('#gstin').value=v.gstin;$('#date').value=v.date;$('#no').value=v.no;$('#amt').value=v.amount;$('#svc').value=v.service;$('#gaddr').value=oneL(v.addr||(S.parties[pid(v.party)]||{}).addr);$('#area').value=v.area||'';$('#rate').value=v.rate||'';$('#sac').value=v.sac||cfg().sac;$('#per').value=v.per||'';perAuto=false;$('#save').textContent='Update invoice';$('#gh').textContent='';go('new');preview()}
+ editId=k;$('#party').value=v.party;$('#gstin').value=v.gstin;$('#date').value=v.date;$('#no').value=v.no;$('#amt').value=v.amount;$('#svc').value=v.service;$('#gaddr').value=v.addr||(S.parties[pid(v.party)]||{}).addr||'';$('#area').value=v.area||'';$('#rate').value=v.rate||'';$('#sac').value=v.sac||cfg().sac;$('#per').value=v.per||'';perAuto=false;$('#save').textContent='Update invoice';$('#gh').textContent='';go('new');preview()}
 function editParty(key){const p=S.parties[key]||{name:key,gstin:'',addr:''};$('#epn').value=p.name;$('#epg').value=p.gstin||'';$('#epa').value=p.addr||'';$('#dep').dataset.k=key;$('#dep').showModal()}
 $('#epno').onclick=()=>$('#dep').close();
 $('#epok').onclick=async()=>{const key=$('#dep').dataset.k,n=$('#epn').value.trim(),g=$('#epg').value.trim().toUpperCase();
@@ -379,7 +379,7 @@ async function makeNG(k){const v=S.invoices[k],c=cfg();
  toast('Preparing PDF…');
  const A=n=>Number.isInteger(n)?n.toLocaleString('en-IN'):inr(n),br=t=>esc(t).replace(/\n/g,'<br>');
  const P=(l,t,w,h,x,st)=>`<div style="position:absolute;left:${l}px;top:${t}px;${w?'width:'+w+'px;':''}${h?'height:'+h+'px;':''}${st||''}">${x}</div>`,B=(l,t,w,h,st)=>P(l,t,w,h,'',st);
- const G='#023436',ic=(cx,cy,d)=>P(cx-11,cy-11,22,22,`<svg viewBox="0 0 24 24" width="12" height="12" style="display:block;margin:5px"><path d="${d}" fill="#fff"/></svg>`,`background:${G};border-radius:50%`);
+ const G='#023436',ic=(cx,cy,d)=>{const u='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="88" height="88" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="${G}"/><path transform="translate(6 6) scale(.5)" d="${d}" fill="#fff"/></svg>`);return P(cx-11,cy-11,22,22,`<img src="${u}" width="22" height="22" style="display:block">`)};
  const PH='M6.6 10.8a15 15 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11 11 0 003.5.6 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.2.2 2.4.6 3.5a1 1 0 01-.25 1z',PN='M12 2a7 7 0 00-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 00-7-7zm0 9.5A2.5 2.5 0 1112 6.5a2.5 2.5 0 010 5z',ML='M3 5h18a1 1 0 011 1v.5l-10 6.5L2 6.5V6a1 1 0 011-1zM2 9l10 6.5L22 9v9a1 1 0 01-1 1H3a1 1 0 01-1-1z';
  const F='font-size:18px;line-height:24px',R='text-align:right;font-size:15px;letter-spacing:-.2px;line-height:22px',K='background:#000',BX='border:1.5px solid #000;box-sizing:border-box',H='text-align:center;line-height:41px;font-size:18px';
  const fix=TPL?'':B(0,0,924,232,'background:#f8faef')+B(80,231,780,1,K)+
@@ -392,7 +392,7 @@ async function makeNG(k){const v=S.invoices[k],c=cfg();
   B(109,619,738,438,'border:1px solid #000;box-sizing:border-box')+B(109,660,738,1,K)+B(109,1014,738,1,K)+B(462,619,1,395,K)+B(590,619,1,395,K)+B(719,619,1,438,K)+
   P(109,619,353,41,'Description',H)+P(462,619,128,41,'Quantity',H)+P(590,619,129,41,'Price',H)+P(719,619,128,41,'Subtotal',H)+
   P(109,1014,567,43,'Grand Total','text-align:right;line-height:43px;font-size:18px')+
-  `<svg style="position:absolute;left:0;top:1225px" width="924" height="83" viewBox="0 0 924 83"><path d="M0 0Q80 40 220 58T440 66T660 58T924 27V83H0Z" fill="#69736b"/></svg>`;
+  P(0,1225,924,83,`<img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1848" height="166" viewBox="0 0 924 83"><path d="M0 0Q80 40 220 58T440 66T660 58T924 27V83H0Z" fill="#69736b"/></svg>')}" width="924" height="83" style="display:block">`);
  const Q='text-align:center;font-size:18px;line-height:24px',dt=v.date.split('-').reverse().join('/');
  const body=`<div>${br(v.service)}</div>`+(v.per?`<div style="margin-top:19px">${esc(v.per)}</div>`:'')+`<div style="margin-top:31px">(${esc(words(v.total))})</div><div style="margin:23px 0 0 -27px;width:330px;text-align:center;line-height:25.5px">${br(c.bankng)}</div>`;
  const data=P(226,283,100,24,esc(v.no),F+';color:#ff3131')+P(610,277,231,36,dt,'text-align:center;line-height:36px;font-size:18px')+
