@@ -357,7 +357,7 @@ $('#ngparty').addEventListener('input',()=>{const p=findParty($('#ngparty').valu
 $('#ngamt').addEventListener('input',ngPrev);
 function autoNgPer(){const dv=$('#ngdate').value;if(ngAuto&&dv){const p=dv.split('-');$('#ngper').value='For the month '+MON[+p[1]-1]+' '+p[0]}}
 $('#ngdate').addEventListener('change',autoNgPer);$('#ngper').addEventListener('input',()=>ngAuto=false);
-function clearNG(){editNG=null;['ngparty','ngaddr','ngdesc','ngqty','ngrate','ngamt','ngunit','ngper'].forEach(i=>$('#'+i).value='');$('#ngdate').value=today();ngAuto=true;autoNgPer();$('#ngno').value=nextNoNG();$('#ngmsg').textContent='';$('#ngsave').textContent='Save invoice';ngPrev()}
+function clearNG(){editNG=null;['ngparty','ngaddr','ngdesc','ngqty','ngrate','ngamt','ngunit','ngper'].forEach(i=>$('#'+i).value='');$('#ngdesc').value='Pest Control Service done in your Branch Premises at _ locations in Rajasthan.';$('#ngdate').value=today();ngAuto=true;autoNgPer();$('#ngno').value=nextNoNG();$('#ngmsg').textContent='';$('#ngsave').textContent='Save invoice';ngPrev()}
 async function saveNG(pr){const m=$('#ngmsg');m.textContent='';
  const name=$('#ngparty').value.trim(),date=$('#ngdate').value,no=$('#ngno').value.trim(),amt=Number($('#ngamt').value),svc=$('#ngdesc').value.trim();
  if(!name)return m.textContent='Enter client name.';if(!date)return m.textContent='Select date.';if(!no)return m.textContent='Enter invoice number.';if(!(amt>0))return m.textContent='Enter amount (or area and price).';if(!svc)return m.textContent='Enter description.';
@@ -382,28 +382,30 @@ async function makeNG(k){const v=S.invoices[k],c=cfg();
  const G='#023436',ic=(cx,cy,d)=>{const u='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="88" height="88" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="${G}"/><path transform="translate(6 6) scale(.5)" d="${d}" fill="#fff"/></svg>`);return P(cx-11,cy-11,22,22,`<img src="${u}" width="22" height="22" style="display:block">`)};
  const PH='M6.6 10.8a15 15 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11 11 0 003.5.6 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.2.2 2.4.6 3.5a1 1 0 01-.25 1z',PN='M12 2a7 7 0 00-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 00-7-7zm0 9.5A2.5 2.5 0 1112 6.5a2.5 2.5 0 010 5z',ML='M3 5h18a1 1 0 011 1v.5l-10 6.5L2 6.5V6a1 1 0 011-1zM2 9l10 6.5L22 9v9a1 1 0 01-1 1H3a1 1 0 01-1-1z';
  const F='font-size:18px;line-height:24px',R='text-align:right;font-size:15px;letter-spacing:-.2px;line-height:22px',K='background:#000',BX='border:1.5px solid #000;box-sizing:border-box',H='text-align:center;line-height:41px;font-size:18px';
- const fix=TPL?'':B(0,0,924,232,'background:#f8faef')+B(80,231,780,1,K)+
+ let bh=87;if(!TPL){const m=document.createElement('div');m.style.cssText='position:fixed;left:-10000px;top:0;width:311px;font:18px/24px Helvetica,Arial,sans-serif;text-align:center';m.innerHTML=br(v.addr||'');document.body.appendChild(m);const m2=document.createElement('div');m2.style.cssText='position:fixed;left:-10000px;top:0;width:300px;font:18px/24px Helvetica,Arial,sans-serif';m2.innerHTML=br(v.party);document.body.appendChild(m2);bh=Math.max(87,Math.min(Math.max(m.offsetHeight,m2.offsetHeight)+24,175));m.remove();m2.remove()}
+  const dy=bh-87;
+  const fixTop=TPL?'':B(0,0,924,232,'background:#f8faef')+B(80,231,780,1,K)+
   P(93,75,300,90,'<span style="color:#79b82a">SUPER</span> PEST<br>CONTROL<br>SERVICES','font:800 31.5px/28.5px Arial,Helvetica,sans-serif;letter-spacing:-1px')+
   P(285,108,275,22,'+91 98280-66990',R)+ic(585,119,PH)+P(285,144,275,22,'82/270, Sec-8, Pratap Nagar, Jaipur',R)+ic(585,155,PN)+
   P(532,108,275,22,'+91 79765-72984',R)+ic(841,119,PH)+P(532,144,275,22,'admin@superpest.in',R)+ic(841,155,ML)+
   P(109,283,110,24,'Invoice No:',F)+P(495,283,100,24,'Issue Date:',F+';text-align:right')+B(610,277,231,36,BX)+
-  P(109,349,100,24,'Client:',F)+P(505,349,100,24,'Address:',F)+B(109,394,325,87,BX)+B(520,394,321,87,BX)+
-  P(109,520,300,60,'Invoice','font-size:48px;line-height:60px')+
+  P(109,349,100,24,'Client:',F)+P(505,349,100,24,'Address:',F)+B(109,394,325,bh,BX)+B(520,394,321,bh,BX);
+  const fixLow=TPL?'':P(109,520,300,60,'Invoice','font-size:48px;line-height:60px')+
   B(109,619,738,438,'border:1px solid #000;box-sizing:border-box')+B(109,660,738,1,K)+B(109,1014,738,1,K)+B(462,619,1,395,K)+B(590,619,1,395,K)+B(719,619,1,438,K)+
   P(109,619,353,41,'Description',H)+P(462,619,128,41,'Quantity',H)+P(590,619,129,41,'Price',H)+P(719,619,128,41,'Subtotal',H)+
-  P(109,1014,567,43,'Grand Total','text-align:right;line-height:43px;font-size:18px')+
-  P(0,1225,924,83,`<img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1848" height="166" viewBox="0 0 924 83"><path d="M0 0Q80 40 220 58T440 66T660 58T924 27V83H0Z" fill="#69736b"/></svg>')}" width="924" height="83" style="display:block">`);
+  P(109,1014,567,43,'Grand Total','text-align:right;line-height:43px;font-size:18px');
+  const wave=TPL?'':P(0,1225,924,83,`<img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1848" height="166" viewBox="0 0 924 83"><path d="M0 0Q80 40 220 58T440 66T660 58T924 27V83H0Z" fill="#69736b"/></svg>')}" width="924" height="83" style="display:block">`);
  const Q='text-align:center;font-size:18px;line-height:24px',dt=v.date.split('-').reverse().join('/');
  const body=`<div>${br(v.service)}</div>`+(v.per?`<div style="margin-top:19px">${esc(v.per)}</div>`:'')+`<div style="margin-top:31px">(${esc(words(v.total))})</div><div style="margin:23px 0 0 -27px;width:330px;text-align:center;line-height:25.5px">${br(c.bankng)}</div>`;
- const data=P(226,283,100,24,esc(v.no),F+';color:#ff3131')+P(610,277,231,36,dt,'text-align:center;line-height:36px;font-size:18px')+
-  P(126,411,300,64,esc(v.party),F)+P(525,406,311,70,br(v.addr||''),F+';text-align:center')+
-  P(136,701,293,310,body,'font-size:18px;line-height:26px;overflow:hidden')+
+ const dataTop=P(226,283,100,24,esc(v.no),F+';color:#ff3131')+P(610,277,231,36,dt,'text-align:center;line-height:36px;font-size:18px')+
+  P(126,411,300,64,esc(v.party),F)+P(525,406,311,bh-18,br(v.addr||''),F+';text-align:center');
+  const dataLow=P(136,701,293,310,body,'font-size:18px;line-height:26px;overflow:hidden')+
   P(462,788,128,24,v.area?A(v.area)+(v.unit?' '+esc(v.unit):''):'',Q)+P(590,788,129,24,v.rate?A(v.rate):'',Q)+P(719,838,128,24,A(v.amount),Q)+
   P(719,1014,128,43,A(v.total),'text-align:center;line-height:43px;font-size:18px')+
   P(449,1138,400,24,'For - Super Pest Control Services','text-align:right;font-size:18px;line-height:24px');
  const pg=document.createElement('div');
  pg.style.cssText='position:fixed;left:-10000px;top:0;width:924px;height:1308px;overflow:hidden;color:#000;font-family:Helvetica,Arial,sans-serif;background:'+(TPL?`url("${TPL}") 0 0/924px 1308px no-repeat #fff`:'#fff');
- pg.innerHTML=fix+data;document.body.appendChild(pg);
+ pg.innerHTML=fixTop+`<div style="position:absolute;left:0;top:${dy}px;width:924px;height:1308px">${fixLow}${dataLow}</div>`+wave+dataTop;document.body.appendChild(pg);
  try{const cv=await html2canvas(pg,{scale:2,backgroundColor:'#ffffff'}),doc=new jspdf.jsPDF({unit:'mm',format:'a4',compress:true});
   doc.addImage(cv.toDataURL('image/jpeg',.9),'JPEG',0,0,210,297,undefined,'FAST');
   await downloadFile('Invoice-'+String(v.no).replace(/[^\w.-]+/g,'-')+'-nongst.pdf',doc.output('blob'),'application/pdf');toast('PDF downloaded')}
