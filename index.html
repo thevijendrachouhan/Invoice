@@ -1045,7 +1045,8 @@ const findParty = n => {
   return Object.assign(
     { name: last ? last.party : '', gstin: last && last.gstin || '', addr: last && last.addr || '' },
     base || {},
-    { svc: (g && g.service) || (base && base.svc) || '', nsvc: (ng && ng.service) || (base && base.nsvc) || '' }
+    { svc: (g && g.service) || (base && base.svc) || '', nsvc: (ng && ng.service) || (base && base.nsvc) || '',
+      rate: (g && g.rate) || (base && base.rate) || '', nrate: (ng && ng.rate) || (base && base.nrate) || '' }
   );
 };
 let pfilled = false;
@@ -1053,11 +1054,12 @@ function partyChg() {
   const n = $('#party').value, p = n.trim() && findParty(n);
   if (p) {
     $('#gaddr').value = p.addr || ''; $('#svc').value = p.svc || SVC_DEF;
+    $('#rate').value = p.rate || ''; { const a = +$('#area').value, r = +$('#rate').value; if (a > 0 && r > 0) $('#amt').value = r2(a * r); }
     if (p.gstin) { $('#gstin').value = p.gstin; $('#gh').textContent = 'Party found – GST number and address filled from your records.'; }
     else $('#gh').textContent = 'Party found (no GST number saved) – please enter it.';
     pfilled = true;
   } else {
-    if (pfilled) { $('#gstin').value = ''; $('#gaddr').value = ''; $('#svc').value = SVC_DEF; pfilled = false; }
+    if (pfilled) { $('#gstin').value = ''; $('#gaddr').value = ''; $('#svc').value = SVC_DEF; $('#rate').value = ''; pfilled = false; }
     $('#gh').textContent = n.trim() ? 'New party – please enter its GST number (it will be remembered).' : '';
   }
   preview();
@@ -1106,7 +1108,7 @@ async function saveBill(pr) {
     total: c.total, words: words(c.total), paid: !!old.paid, paidDate: old.paidDate || '', mode: old.mode || '',
     updatedAt: new Date().toISOString()
   });
-  await put('parties', pid(name), Object.assign({}, S.parties[pid(name)] || {}, { name, gstin: g, addr: $('#gaddr').value.trim(), svc }));
+  await put('parties', pid(name), Object.assign({}, S.parties[pid(name)] || {}, { name, gstin: g, addr: $('#gaddr').value.trim(), svc, rate: +$('#rate').value || 0 }));
   await put('invoices', id, inv);
   if (!editId) await put('settings', 'main', Object.assign({}, S.settings.main || {}, cfg(), { last: no }));
   toast('Invoice ' + no + ' saved');
@@ -1270,7 +1272,7 @@ async function makePdf(k, lh) {
     <tr style="height:215px"><td style="vertical-align:top;padding-top:12px"><div>${br(v.service)}</div>${v.per ? `<div style="margin-top:14px">${esc(v.per)}</div>` : ''}<div style="margin-top:14px;font-weight:700">(${esc(words(v.total))})</div><div style="margin-top:14px;font-weight:700">${br(c.bank)}</div></td><td></td><td style="vertical-align:top;${C};padding-top:${pad}px">${v.area ? A(v.area) + ' Sq.Ft.' : ''}</td><td style="vertical-align:top;${C};padding-top:${pad}px">${v.rate ? A(v.rate) : ''}</td><td style="vertical-align:top;${C};padding-top:${pad}px">${A(v.amount)}</td></tr>
     ${row('TOTAL', A(v.amount))}${row('ADD: IGST @ 18%', D(v.igst))}${row('ADD: CGST @ 9%', D(v.cgst))}${row('ADD: SGST @ 9%', D(v.sgst))}${row('GRAND TOTAL', A(v.total), true)}
    </table>
-   <div style="position:relative;text-align:right;font-weight:700;margin-top:24px">${lh ? `<img src="${STAMP}" style="position:absolute;right:40px;top:30px;width:96px;height:auto;transform:rotate(10deg)">` : ''}FOR- ${esc(c.name.toUpperCase())}</div>
+   <div style="position:relative;text-align:right;font-weight:700;margin-top:34px">${lh ? `<img src="${STAMP}" style="position:absolute;right:66px;top:-33px;width:88px;height:auto;transform:rotate(10deg)">` : ''}FOR- ${esc(c.name.toUpperCase())}</div>
   </div>`;
   document.body.appendChild(pg);
   try {
@@ -1364,8 +1366,12 @@ let ngFilled = false;
 const NGDEF = 'Pest Control Service done in your Branch Premises at _ locations in Rajasthan.';
 function ngPartyChg() {
   const n = $('#ngparty').value, p = n.trim() && findParty(n);
-  if (p) { $('#ngaddr').value = p.addr || ''; $('#ngdesc').value = p.nsvc || p.svc || NGDEF; ngFilled = true; }
-  else if (ngFilled) { $('#ngaddr').value = ''; $('#ngdesc').value = NGDEF; ngFilled = false; }
+  if (p) {
+    $('#ngaddr').value = p.addr || ''; $('#ngdesc').value = p.nsvc || p.svc || NGDEF;
+    $('#ngrate').value = p.nrate || p.rate || ''; { const a = +$('#ngqty').value, r = +$('#ngrate').value; if (a > 0 && r > 0) $('#ngamt').value = r2(a * r); }
+    ngPrev(); ngFilled = true;
+  }
+  else if (ngFilled) { $('#ngaddr').value = ''; $('#ngdesc').value = NGDEF; $('#ngrate').value = ''; ngFilled = false; }
 }
 $('#ngparty').addEventListener('input', ngPartyChg);
 $('#ngparty').addEventListener('change', ngPartyChg);
@@ -1409,7 +1415,7 @@ async function saveNG(pr) {
     total: amt, words: words(amt), paid: !!old.paid, paidDate: old.paidDate || '', mode: old.mode || '',
     updatedAt: new Date().toISOString()
   });
-  await put('parties', pid(name), Object.assign({ gstin: '' }, S.parties[pid(name)] || {}, { name, addr, nsvc: svc }));
+  await put('parties', pid(name), Object.assign({ gstin: '' }, S.parties[pid(name)] || {}, { name, addr, nsvc: svc, nrate: +$('#ngrate').value || 0 }));
   await put('invoices', id, inv);
   if (!editNG) await put('settings', 'main', Object.assign({}, S.settings.main || {}, cfg(), { lastNG: no }));
   toast('Invoice ' + no + ' saved');
@@ -1477,7 +1483,7 @@ async function makeNG(k) {
     P(462, 788, 128, 24, v.area ? A(v.area) + (v.unit ? ' ' + esc(v.unit) : '') : '', Q) + P(590, 788, 129, 24, v.rate ? A(v.rate) : '', Q) + P(719, 838, 128, 24, A(v.amount), Q) +
     P(719, 1014, 128, 43, A(v.total), 'text-align:center;line-height:43px;font-size:18px') +
     P(449, 1138, 400, 24, 'For - Super Pest Control Services', 'text-align:right;font-size:18px;line-height:24px');
-  const stampNG = P(676, 1141 + dy, 118, 122, `<img src="${STAMP}" style="width:118px;height:auto;display:block;transform:rotate(10deg)">`);
+  const stampNG = P(676, 1089 + dy, 118, 122, `<img src="${STAMP}" style="width:118px;height:auto;display:block;transform:rotate(10deg)">`);
   const pg = document.createElement('div');
   pg.style.cssText = 'position:fixed;left:-10000px;top:0;width:924px;height:1308px;overflow:hidden;color:#000;font-family:Helvetica,Arial,sans-serif;background:' + (TPL ? `url("${TPL}") 0 0/924px 1308px no-repeat #fff` : '#fff');
   pg.innerHTML = fixTop + `<div style="position:absolute;left:0;top:${dy}px;width:924px;height:1308px">${fixLow}${dataLow}</div>` + wave + dataTop + stampNG;
