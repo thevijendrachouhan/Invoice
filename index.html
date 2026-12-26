@@ -130,6 +130,7 @@ dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);colo
   <div><label>Area (Sq.Ft.)</label><input id="area" type="number" inputmode="decimal" min="0" step="0.01"></div>
   <div><label>Rate per Sq.Ft. ₹</label><input id="rate" type="number" inputmode="decimal" min="0" step="0.01"></div>
   <div><label>Total before GST ₹ (auto = area × rate; or type a fixed amount)</label><input id="amt" type="number" inputmode="decimal" min="0" step="0.01"></div>
+  <div style="grid-column:1/-1"><label>Bill heading (bold &amp; underlined above particulars – leave blank to hide)</label><input id="title" value="Monthly Bill" placeholder="Monthly Bill"></div>
   <div style="grid-column:1/-1"><label>Service type / particulars (printed on invoice)</label><textarea id="svc" rows="2" placeholder="Pest Control Service done in your Branch Premises at __ locations in Rajasthan."></textarea></div>
   <div><label>Period line (printed below particulars)</label><input id="per" placeholder="For the Month Dec. 2026"></div>
   <div><label>SAC / HSN code</label><input id="sac"></div>
@@ -144,6 +145,7 @@ dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);colo
   <div><label>Client address</label><textarea id="ngaddr" rows="2"></textarea></div>
   <div><label>Issue date</label><input id="ngdate" type="date"></div>
   <div><label>Invoice number (auto, editable)</label><input id="ngno"></div>
+  <div style="grid-column:1/-1"><label>Bill heading (bold &amp; underlined above description – leave blank to hide)</label><input id="ngtitle" value="Monthly Bill" placeholder="Monthly Bill"></div>
   <div style="grid-column:1/-1"><label>Description</label><textarea id="ngdesc" rows="3" placeholder="e.g. Pest Control Service at ... "></textarea></div>
   <div><label>Period line (printed below description)</label><input id="ngper" placeholder="For the month Nov. 2026"></div><div><label>Quantity unit (optional, e.g. Sq.Ft.)</label><input id="ngunit"></div>
   <div><label>Quantity / Area</label><input id="ngqty" type="number" inputmode="decimal" min="0" step="0.01"></div>
@@ -1081,6 +1083,7 @@ $('#party').addEventListener('change', partyChg);
 function clearForm() {
   editId = null;
   ['party', 'gstin', 'gaddr', 'amt', 'svc', 'per', 'area', 'rate'].forEach(i => $('#' + i).value = '');
+  $('#title').value = 'Monthly Bill';
   $('#svc').value = SVC_DEF;
   $('#date').value = today();
   $('#sac').value = cfg().sac;
@@ -1102,7 +1105,7 @@ async function saveBill(pr) {
   if (Object.entries(S.invoices).some(([k, v]) => v.no == no && k != editId)) return m.textContent = 'Invoice number ' + no + ' already exists.';
   const c = calc(amt, g), old = editId ? S.invoices[editId] : {}, id = editId || 'i' + Date.now();
   const inv = Object.assign({}, old, {
-    no, date, party: name, gstin: g, addr: $('#gaddr').value.trim(), service: svc,
+    no, date, party: name, gstin: g, addr: $('#gaddr').value.trim(), title: $('#title').value.trim(), service: svc,
     area: +$('#area').value || 0, rate: +$('#rate').value || 0, sac: $('#sac').value.trim() || cfg().sac,
     per: $('#per').value.trim(), amount: amt, cgst: c.cgst, sgst: c.sgst, igst: c.igst,
     total: c.total, words: words(c.total), paid: !!old.paid, paidDate: old.paidDate || '', mode: old.mode || '',
@@ -1251,13 +1254,14 @@ async function makePdf(k, lh) {
   const p = normDate(v.date).split('-').map(Number);
   const dt = `${p[2]}<sup>${ord(p[2])}</sup> ${MON[p[1] - 1]} ${p[0]}`;
   const ln = String(v.service).split('\n').reduce((a, l) => a + Math.max(1, Math.ceil(l.length / 44)), 0);
-  const pad = ln * 18 + 16, br = t => esc(t).replace(/\n/g, '<br>'), C = 'text-align:center';
+  const titleHtml = v.title ? `<div style="text-align:center;margin-bottom:4px"><span style="font-weight:700;border-bottom:1.2px solid #000;display:inline-block;line-height:1.18">${esc(v.title)}</span></div>` : '';
+  const pad = ln * 18 + 16 + (v.title ? 22 : 0), br = t => esc(t).replace(/\n/g, '<br>'), C = 'text-align:center';
   const row = (l, a, b) => `<tr style="height:28px"><td style="${C}${b ? ';font-weight:700' : ''}">${l}</td><td></td><td></td><td></td><td style="${C}${b ? ';font-weight:700' : ''}">${a}</td></tr>`;
   const pg = document.createElement('div'); pg.id = 'pgx';
   pg.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;background:transparent;overflow:hidden;font:13px/1.38 Calibri,Carlito,Arial,sans-serif;color:#000';
   pg.innerHTML = `<style>
-   #pgx table{border-collapse:separate;border-spacing:0;width:648px;table-layout:fixed;border-right:1px solid #000;border-bottom:1px solid #000;background:transparent}
-   #pgx td,#pgx th{border-top:1px solid #000;border-left:1px solid #000;padding:4px 7px;font-size:13px;color:#000;text-align:left;text-transform:none;vertical-align:middle}
+   #pgx table{border-collapse:separate;border-spacing:0;width:648px;box-sizing:content-box;table-layout:fixed;border-right:1px solid transparent;border-bottom:1px solid transparent;background:transparent}
+   #pgx td,#pgx th{border-top:1px solid transparent;border-left:1px solid transparent;padding:4px 7px;font-size:13px;color:#000;text-align:left;text-transform:none;vertical-align:middle}
    #pgx sup{font-size:9px;line-height:0}
   </style>
   <div style="position:absolute;left:72px;top:265px;width:650px;height:693px">
@@ -1269,13 +1273,24 @@ async function makePdf(k, lh) {
    <table>
     <colgroup><col style="width:290px"><col style="width:65px"><col style="width:104px"><col style="width:65px"><col style="width:124px"></colgroup>
     <tr style="height:46px"><th style="${C}">Particulars</th><th style="${C}">SAC<br>CODE</th><th style="${C}">Quantity</th><th style="${C}">Rate</th><th style="${C}">Amount</th></tr>
-    <tr style="height:215px"><td style="vertical-align:top;padding-top:12px"><div>${br(v.service)}</div>${v.per ? `<div style="margin-top:14px">${esc(v.per)}</div>` : ''}<div style="margin-top:14px;font-weight:700">(${esc(words(v.total))})</div><div style="margin-top:14px;font-weight:700">${br(c.bank)}</div></td><td></td><td style="vertical-align:top;${C};padding-top:${pad}px">${v.area ? A(v.area) + ' Sq.Ft.' : ''}</td><td style="vertical-align:top;${C};padding-top:${pad}px">${v.rate ? A(v.rate) : ''}</td><td style="vertical-align:top;${C};padding-top:${pad}px">${A(v.amount)}</td></tr>
+    <tr style="height:215px"><td style="vertical-align:top;padding-top:12px">${titleHtml}<div>${br(v.service)}</div>${v.per ? `<div style="margin-top:14px">${esc(v.per)}</div>` : ''}<div style="margin-top:14px;font-weight:700">(${esc(words(v.total))})</div><div style="margin-top:14px;font-weight:700">${br(c.bank)}</div></td><td></td><td style="vertical-align:top;${C};padding-top:${pad}px">${v.area ? A(v.area) + ' Sq.Ft.' : ''}</td><td style="vertical-align:top;${C};padding-top:${pad}px">${v.rate ? A(v.rate) : ''}</td><td style="vertical-align:top;${C};padding-top:${pad}px">${A(v.amount)}</td></tr>
     ${row('TOTAL', A(v.amount))}${row('ADD: IGST @ 18%', D(v.igst))}${row('ADD: CGST @ 9%', D(v.cgst))}${row('ADD: SGST @ 9%', D(v.sgst))}${row('GRAND TOTAL', A(v.total), true)}
    </table>
-   <div style="position:relative;text-align:right;font-weight:700;margin-top:34px">${lh ? `<img src="${STAMP}" style="position:absolute;right:66px;top:-33px;width:88px;height:auto;transform:rotate(10deg)">` : ''}FOR- ${esc(c.name.toUpperCase())}</div>
+   <div style="position:relative;text-align:right;font-weight:700;margin-top:34px">${lh ? `<img src="${STAMP}" style="position:absolute;right:66px;top:-21.5px;width:88px;height:auto;transform:rotate(10deg)">` : ''}FOR- ${esc(c.name.toUpperCase())}</div>
   </div>`;
   document.body.appendChild(pg);
   try {
+    const pgRect = pg.getBoundingClientRect();
+    const tbl = pg.querySelector('table');
+    const tRect = tbl.getBoundingClientRect();
+    const sx = 210 / pgRect.width, sy = 297 / pgRect.height;
+    const x0 = (tRect.left - pgRect.left) * sx;
+    const y0 = (tRect.top - pgRect.top) * sy;
+    const tw = tRect.width * sx;
+    const th = tRect.height * sy;
+    const colXs = [...tbl.querySelectorAll('tr:first-child th')].slice(1).map(el => (el.getBoundingClientRect().left - pgRect.left) * sx);
+    const rowYs = [...tbl.querySelectorAll('tr')].slice(1).map(el => (el.getBoundingClientRect().top - pgRect.top) * sy);
+
     const cv = await html2canvas(pg, { scale: 2, backgroundColor: null });
     const out = document.createElement('canvas');
     out.width = 1588; out.height = 2246;
@@ -1290,6 +1305,13 @@ async function makePdf(k, lh) {
     const jpg = out.toDataURL('image/jpeg', 0.85);
     const docPdf = new jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
     docPdf.addImage(jpg, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+    docPdf.setDrawColor(0, 0, 0);
+    docPdf.setLineWidth(0.28);
+    docPdf.setLineCap(0);
+    docPdf.setLineJoin(0);
+    docPdf.rect(x0, y0, tw, th, 'S');
+    colXs.forEach(x => docPdf.line(x, y0, x, y0 + th));
+    rowYs.forEach(y => docPdf.line(x0, y, x0 + tw, y));
     const fn = 'Invoice-' + String(v.no).replace(/[^\w.-]+/g, '-') + (lh ? '-letterhead' : '-plain') + '.pdf';
     await downloadFile(fn, docPdf.output('blob'), 'application/pdf');
     toast(!c.gst || !c.bank ? 'PDF downloaded (note: save GSTIN/bank in Settings)' : 'PDF downloaded');
@@ -1305,14 +1327,14 @@ function editInv(k) {
   if (v.type == 'nongst') {
     editNG = k;
     $('#ngparty').value = v.party; $('#ngaddr').value = v.addr || ''; $('#ngdate').value = normDate(v.date);
-    $('#ngno').value = v.no; $('#ngdesc').value = v.service; $('#ngper').value = v.per || '';
+    $('#ngno').value = v.no; $('#ngtitle').value = v.title ?? ''; $('#ngdesc').value = v.service; $('#ngper').value = v.per || '';
     $('#ngunit').value = v.unit || ''; ngAuto = false; $('#ngqty').value = v.area || '';
     $('#ngrate').value = v.rate || ''; $('#ngamt').value = v.amount;
     $('#ngsave').textContent = 'Update invoice'; go('ng'); ngPrev(); return;
   }
   editId = k;
   $('#party').value = v.party; $('#gstin').value = v.gstin; $('#date').value = normDate(v.date);
-  $('#no').value = v.no; $('#amt').value = v.amount; $('#svc').value = v.service;
+  $('#no').value = v.no; $('#amt').value = v.amount; $('#title').value = v.title ?? ''; $('#svc').value = v.service;
   $('#gaddr').value = v.addr || (S.parties[pid(v.party)] || {}).addr || '';
   $('#area').value = v.area || ''; $('#rate').value = v.rate || ''; $('#sac').value = v.sac || cfg().sac;
   $('#per').value = v.per || ''; perAuto = false; $('#save').textContent = 'Update invoice';
@@ -1391,6 +1413,7 @@ $('#ngper').addEventListener('input', () => ngAuto = false);
 function clearNG() {
   editNG = null;
   ['ngparty', 'ngaddr', 'ngdesc', 'ngqty', 'ngrate', 'ngamt', 'ngunit', 'ngper'].forEach(i => $('#' + i).value = '');
+  $('#ngtitle').value = 'Monthly Bill';
   $('#ngdesc').value = NGDEF;
   $('#ngdate').value = today();
   ngAuto = true; autoNgPer();
@@ -1409,7 +1432,7 @@ async function saveNG(pr) {
   if (Object.entries(S.invoices).some(([k, v]) => v.no == no && k != editNG)) return m.textContent = 'Invoice number ' + no + ' already exists.';
   const old = editNG ? S.invoices[editNG] : {}, id = editNG || 'i' + Date.now(), addr = $('#ngaddr').value.trim();
   const inv = Object.assign({}, old, {
-    type: 'nongst', no, date, party: name, addr, per: $('#ngper').value.trim(),
+    type: 'nongst', no, date, party: name, addr, title: $('#ngtitle').value.trim(), per: $('#ngper').value.trim(),
     unit: $('#ngunit').value.trim(), service: svc, area: +$('#ngqty').value || 0,
     rate: +$('#ngrate').value || 0, amount: amt, cgst: 0, sgst: 0, igst: 0,
     total: amt, words: words(amt), paid: !!old.paid, paidDate: old.paidDate || '', mode: old.mode || '',
@@ -1464,26 +1487,27 @@ async function makeNG(k) {
     bh = Math.max(87, Math.min(Math.max(m.offsetHeight, m2.offsetHeight) + 24, 175)); m.remove(); m2.remove();
   }
   const dy = bh - 87;
-  const fixTop = TPL ? '' : B(0, 0, 924, 232, 'background:#f8faef') + B(80, 231, 780, 1, K) +
+  const fixTop = TPL ? '' : B(0, 0, 924, 232, 'background:#f8faef') +
     P(93, 75, 300, 90, '<span style="color:#79b82a">SUPER</span> PEST<br>CONTROL<br>SERVICES', 'font:800 31.5px/28.5px Arial,Helvetica,sans-serif;letter-spacing:-1px') +
     P(285, 108, 275, 22, '+91 98280-66990', R) + ic(585, 119, PH) + P(285, 144, 275, 22, '82/270, Sec-8, Pratap Nagar, Jaipur', R) + ic(585, 155, PN) +
     P(532, 108, 275, 22, '+91 79765-72984', R) + ic(841, 119, PH) + P(532, 144, 275, 22, 'admin@superpest.in', R) + ic(841, 155, ML) +
-    P(109, 283, 110, 24, 'Invoice No:', F) + P(495, 283, 100, 24, 'Issue Date:', F + ';text-align:right') + B(610, 277, 231, 36, BX) +
-    P(109, 349, 100, 24, 'Client:', F) + P(505, 349, 100, 24, 'Address:', F) + B(109, 394, 325, bh, BX) + B(520, 394, 321, bh, BX);
+    P(109, 283, 110, 24, 'Invoice No:', F) + P(495, 283, 100, 24, 'Issue Date:', F + ';text-align:right') +
+    P(109, 349, 100, 24, 'Client:', F) + P(505, 349, 100, 24, 'Address:', F);
   const fixLow = TPL ? '' : P(109, 520, 300, 60, 'Invoice', 'font-size:48px;line-height:60px') +
-    B(109, 619, 738, 438, 'border:1px solid #000;box-sizing:border-box') + B(109, 660, 738, 1, K) + B(109, 1014, 738, 1, K) + B(462, 619, 1, 395, K) + B(590, 619, 1, 395, K) + B(719, 619, 1, 438, K) +
     P(109, 619, 353, 41, 'Description', H) + P(462, 619, 128, 41, 'Quantity', H) + P(590, 619, 129, 41, 'Price', H) + P(719, 619, 128, 41, 'Subtotal', H) +
     P(109, 1014, 567, 43, 'Grand Total', 'text-align:right;line-height:43px;font-size:18px');
   const wave = TPL ? '' : P(0, 1225, 924, 83, `<img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1848" height="166" viewBox="0 0 924 83"><path d="M0 0Q80 40 220 58T440 66T660 58T924 27V83H0Z" fill="#69736b"/></svg>')}" width="924" height="83" style="display:block">`);
   const Q = 'text-align:center;font-size:18px;line-height:24px', dt = normDate(v.date).split('-').reverse().join('/');
-  const body = `<div>${br(v.service)}</div>` + (v.per ? `<div style="margin-top:19px">${esc(v.per)}</div>` : '') + `<div style="margin-top:31px">(${esc(words(v.total))})</div><div style="margin:23px 0 0 -27px;width:330px;text-align:center;line-height:25.5px">${br(c.bankng)}</div>`;
+  const ngTitleHtml = v.title ? `<div style="text-align:center;margin-bottom:8px"><span style="font-weight:700;border-bottom:1.8px solid #000;display:inline-block;line-height:1.18">${esc(v.title)}</span></div>` : '';
+  const bodyTop = v.title ? 674 : 701, bodyH = v.title ? 334 : 310;
+  const body = ngTitleHtml + `<div>${br(v.service)}</div>` + (v.per ? `<div style="margin-top:${v.title ? 16 : 19}px">${esc(v.per)}</div>` : '') + `<div style="margin-top:${v.title ? 24 : 31}px">(${esc(words(v.total))})</div><div style="margin:${v.title ? 18 : 23}px 0 0 -27px;width:330px;text-align:center;line-height:25.5px">${br(c.bankng)}</div>`;
   const dataTop = P(226, 283, 100, 24, esc(v.no), F + ';color:#ff3131') + P(610, 277, 231, 36, dt, 'text-align:center;line-height:36px;font-size:18px') +
     P(126, 411, 300, 64, esc(v.party), F) + P(525, 406, 311, bh - 18, br(v.addr || ''), F + ';text-align:center');
-  const dataLow = P(136, 701, 293, 310, body, 'font-size:18px;line-height:26px;overflow:hidden') +
+  const dataLow = P(136, bodyTop, 293, bodyH, body, 'font-size:18px;line-height:26px;overflow:hidden') +
     P(462, 788, 128, 24, v.area ? A(v.area) + (v.unit ? ' ' + esc(v.unit) : '') : '', Q) + P(590, 788, 129, 24, v.rate ? A(v.rate) : '', Q) + P(719, 838, 128, 24, A(v.amount), Q) +
     P(719, 1014, 128, 43, A(v.total), 'text-align:center;line-height:43px;font-size:18px') +
     P(449, 1138, 400, 24, 'For - Super Pest Control Services', 'text-align:right;font-size:18px;line-height:24px');
-  const stampNG = P(676, 1089 + dy, 118, 122, `<img src="${STAMP}" style="width:118px;height:auto;display:block;transform:rotate(10deg)">`);
+  const stampNG = P(676, 1102 + dy, 118, 122, `<img src="${STAMP}" style="width:118px;height:auto;display:block;transform:rotate(10deg)">`);
   const pg = document.createElement('div');
   pg.style.cssText = 'position:fixed;left:-10000px;top:0;width:924px;height:1308px;overflow:hidden;color:#000;font-family:Helvetica,Arial,sans-serif;background:' + (TPL ? `url("${TPL}") 0 0/924px 1308px no-repeat #fff` : '#fff');
   pg.innerHTML = fixTop + `<div style="position:absolute;left:0;top:${dy}px;width:924px;height:1308px">${fixLow}${dataLow}</div>` + wave + dataTop + stampNG;
@@ -1492,6 +1516,24 @@ async function makeNG(k) {
     const cv = await html2canvas(pg, { scale: 2, backgroundColor: '#ffffff' });
     const docPdf = new jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
     docPdf.addImage(cv.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+    if (!TPL) {
+      const sx = 210 / 924, sy = 297 / 1308;
+      docPdf.setDrawColor(0, 0, 0);
+      docPdf.setLineCap(0);
+      docPdf.setLineJoin(0);
+      docPdf.setLineWidth(0.28);
+      docPdf.line(80 * sx, 231.5 * sy, 860 * sx, 231.5 * sy);
+      docPdf.rect(610 * sx, 277 * sy, 231 * sx, 36 * sy, 'S');
+      docPdf.rect(109 * sx, 394 * sy, 325 * sx, bh * sy, 'S');
+      docPdf.rect(520 * sx, 394 * sy, 321 * sx, bh * sy, 'S');
+      const ty = 619 + dy;
+      docPdf.rect(109 * sx, ty * sy, 738 * sx, 438 * sy, 'S');
+      docPdf.line(109 * sx, (660 + dy) * sy, 847 * sx, (660 + dy) * sy);
+      docPdf.line(109 * sx, (1014 + dy) * sy, 847 * sx, (1014 + dy) * sy);
+      docPdf.line(462 * sx, ty * sy, 462 * sx, (1014 + dy) * sy);
+      docPdf.line(590 * sx, ty * sy, 590 * sx, (1014 + dy) * sy);
+      docPdf.line(719 * sx, ty * sy, 719 * sx, (1057 + dy) * sy);
+    }
     await downloadFile('Invoice-' + String(v.no).replace(/[^\w.-]+/g, '-') + '-nongst.pdf', docPdf.output('blob'), 'application/pdf');
     toast(!c.bankng ? 'PDF downloaded (note: save Non-GST bank details in Settings)' : 'PDF downloaded');
   } catch (e) {
