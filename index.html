@@ -1035,6 +1035,7 @@ const GST = /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/;
 const pid = n => String(n || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const oneL = a => String(a || '').replace(/\s*\n\s*/g, ', ');
 const SVC_DEF = 'Pest Control Service done in your Branch Premises at _ locations in Rajasthan.';
+const TITLE_DEF = 'Monthly Bill';
 const findParty = n => {
   const k = pid(n), base = S.parties[k] || null; let g = null, ng = null;
   Object.values(S.invoices).forEach(v => {
@@ -1048,7 +1049,9 @@ const findParty = n => {
     { name: last ? last.party : '', gstin: last && last.gstin || '', addr: last && last.addr || '' },
     base || {},
     { svc: (g && g.service) || (base && base.svc) || '', nsvc: (ng && ng.service) || (base && base.nsvc) || '',
-      rate: (g && g.rate) || (base && base.rate) || '', nrate: (ng && ng.rate) || (base && base.nrate) || '' }
+      rate: (g && g.rate) || (base && base.rate) || '', nrate: (ng && ng.rate) || (base && base.nrate) || '',
+      title: (g && typeof g.title === 'string') ? g.title : ((base && typeof base.title === 'string') ? base.title : undefined),
+      ntitle: (ng && typeof ng.title === 'string') ? ng.title : ((base && typeof base.ntitle === 'string') ? base.ntitle : undefined) }
   );
 };
 let pfilled = false;
@@ -1056,12 +1059,13 @@ function partyChg() {
   const n = $('#party').value, p = n.trim() && findParty(n);
   if (p) {
     $('#gaddr').value = p.addr || ''; $('#svc').value = p.svc || SVC_DEF;
+    $('#title').value = (typeof p.title === 'string') ? p.title : ((typeof p.ntitle === 'string') ? p.ntitle : TITLE_DEF);
     $('#rate').value = p.rate || ''; { const a = +$('#area').value, r = +$('#rate').value; if (a > 0 && r > 0) $('#amt').value = r2(a * r); }
     if (p.gstin) { $('#gstin').value = p.gstin; $('#gh').textContent = 'Party found – GST number and address filled from your records.'; }
     else $('#gh').textContent = 'Party found (no GST number saved) – please enter it.';
     pfilled = true;
   } else {
-    if (pfilled) { $('#gstin').value = ''; $('#gaddr').value = ''; $('#svc').value = SVC_DEF; $('#rate').value = ''; pfilled = false; }
+    if (pfilled) { $('#gstin').value = ''; $('#gaddr').value = ''; $('#title').value = TITLE_DEF; $('#svc').value = SVC_DEF; $('#rate').value = ''; pfilled = false; }
     $('#gh').textContent = n.trim() ? 'New party – please enter its GST number (it will be remembered).' : '';
   }
   preview();
@@ -1111,7 +1115,7 @@ async function saveBill(pr) {
     total: c.total, words: words(c.total), paid: !!old.paid, paidDate: old.paidDate || '', mode: old.mode || '',
     updatedAt: new Date().toISOString()
   });
-  await put('parties', pid(name), Object.assign({}, S.parties[pid(name)] || {}, { name, gstin: g, addr: $('#gaddr').value.trim(), svc, rate: +$('#rate').value || 0 }));
+  await put('parties', pid(name), Object.assign({}, S.parties[pid(name)] || {}, { name, gstin: g, addr: $('#gaddr').value.trim(), svc, rate: +$('#rate').value || 0, title: $('#title').value.trim() }));
   await put('invoices', id, inv);
   if (!editId) await put('settings', 'main', Object.assign({}, S.settings.main || {}, cfg(), { last: no }));
   toast('Invoice ' + no + ' saved');
@@ -1131,7 +1135,7 @@ function renderInv() {
     .sort((a, b) => (b[1].date || '').localeCompare(a[1].date || '') || String(b[1].no || '').localeCompare(String(a[1].no || ''), undefined, { numeric: true }));
   $('#il').innerHTML = rows.length
     ? `<table><tr><th>No.</th><th>Date</th><th>Party</th><th class="r">Total ₹</th><th>Status</th><th></th></tr>`
-      + rows.map(([k, v]) => `<tr><td>${esc(v.no)}${v.type == 'nongst' ? '<div class="hint">Non-GST</div>' : ''}</td><td><button class="btn s" data-a="date" data-k="${k}">${fd(v.date)} ✎</button></td><td>${esc(v.party)}<div class="hint">${esc(v.service)}</div></td><td class="r">${inr(v.total)}</td><td>${v.paid ? `<span class="pill paid">Paid ${fd(v.paidDate)}</span>` : '<span class="pill due">Unpaid</span>'}</td><td><div class="row">${v.paid ? `<button class="btn s" data-a="unpay" data-k="${k}">Undo paid</button>` : `<button class="btn s" data-a="pay" data-k="${k}">Payment received</button>`}<button class="btn s" data-a="print" data-k="${k}">PDF</button><button class="btn s" data-a="edit" data-k="${k}">Edit</button><button class="btn s d" data-a="del" data-k="${k}">Delete</button></div></td></tr>`).join('')
+      + rows.map(([k, v]) => `<tr><td>${esc(v.no)}${v.type == 'nongst' ? '<div class="hint">Non-GST</div>' : ''}</td><td><button class="btn s" data-a="date" data-k="${k}">${fd(v.date)} ✎</button></td><td><b>${esc(v.party)}</b><div class="hint">${esc(v.service)}</div></td><td class="r">${inr(v.total)}</td><td>${v.paid ? `<span class="pill paid">Paid ${fd(v.paidDate)}</span>` : '<span class="pill due">Unpaid</span>'}</td><td><div class="row">${v.paid ? `<button class="btn s" data-a="unpay" data-k="${k}">Undo paid</button>` : `<button class="btn s" data-a="pay" data-k="${k}">Payment received</button>`}<button class="btn s" data-a="print" data-k="${k}">PDF</button><button class="btn s" data-a="edit" data-k="${k}">Edit</button><button class="btn s d" data-a="del" data-k="${k}">Delete</button></div></td></tr>`).join('')
       + '</table>'
     : `<div style="text-align:center;padding:14px"><img src="${MASCOT}" width="96" height="96" style="border-radius:22px" alt=""><div class="hint" style="margin-top:8px">${q && !lifetimeLoaded ? 'No matching bills in the last 6 months. Tap "Load older bills" above to search your full history.' : 'No invoices found.'}</div></div>`;
 }
@@ -1260,8 +1264,8 @@ async function makePdf(k, lh) {
   const pg = document.createElement('div'); pg.id = 'pgx';
   pg.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;background:transparent;overflow:hidden;font:13px/1.38 Calibri,Carlito,Arial,sans-serif;color:#000';
   pg.innerHTML = `<style>
-   #pgx table{border-collapse:separate;border-spacing:0;width:648px;box-sizing:content-box;table-layout:fixed;border-right:1px solid transparent;border-bottom:1px solid transparent;background:transparent}
-   #pgx td,#pgx th{border-top:1px solid transparent;border-left:1px solid transparent;padding:4px 7px;font-size:13px;color:#000;text-align:left;text-transform:none;vertical-align:middle}
+   #pgx table{border-collapse:collapse;border-spacing:0;width:648px;min-width:0 !important;box-sizing:border-box;table-layout:fixed;border:0 !important;background:transparent}
+   #pgx td,#pgx th{border:0 !important;padding:4px 7px;font-size:13px;color:#000;text-align:left;text-transform:none;vertical-align:middle}
    #pgx sup{font-size:9px;line-height:0}
   </style>
   <div style="position:absolute;left:72px;top:265px;width:650px;height:693px">
@@ -1269,7 +1273,7 @@ async function makePdf(k, lh) {
     <div>GSTIN: ${esc(c.gst)}<br>SAC/ HSN CODE: ${esc(v.sac || c.sac)}<br>State Code: ${esc(c.gst ? c.gst.slice(0, 2) : '')}<br>Party GSTIN NO.: ${esc(v.gstin)}<br>Invoice no.: <b>${esc(v.no)}</b></div>
     <div>Date- <b>${dt}</b></div>
    </div>
-   <div style="margin:18px 0 20px"><div>${esc(String(v.party).toUpperCase())}</div>${(v.addr || (S.parties[pid(v.party)] || {}).addr) ? `<div>${br(v.addr || S.parties[pid(v.party)].addr)}</div>` : ''}</div>
+   <div style="margin:18px 0 20px"><div style="font-weight:700">${esc(String(v.party).toUpperCase())}</div>${(v.addr || (S.parties[pid(v.party)] || {}).addr) ? `<div>${br(v.addr || S.parties[pid(v.party)].addr)}</div>` : ''}</div>
    <table>
     <colgroup><col style="width:290px"><col style="width:65px"><col style="width:104px"><col style="width:65px"><col style="width:124px"></colgroup>
     <tr style="height:46px"><th style="${C}">Particulars</th><th style="${C}">SAC<br>CODE</th><th style="${C}">Quantity</th><th style="${C}">Rate</th><th style="${C}">Amount</th></tr>
@@ -1306,7 +1310,7 @@ async function makePdf(k, lh) {
     const docPdf = new jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
     docPdf.addImage(jpg, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
     docPdf.setDrawColor(0, 0, 0);
-    docPdf.setLineWidth(0.28);
+    docPdf.setLineWidth(0.3);
     docPdf.setLineCap(0);
     docPdf.setLineJoin(0);
     docPdf.rect(x0, y0, tw, th, 'S');
@@ -1390,10 +1394,11 @@ function ngPartyChg() {
   const n = $('#ngparty').value, p = n.trim() && findParty(n);
   if (p) {
     $('#ngaddr').value = p.addr || ''; $('#ngdesc').value = p.nsvc || p.svc || NGDEF;
+    $('#ngtitle').value = (typeof p.ntitle === 'string') ? p.ntitle : ((typeof p.title === 'string') ? p.title : TITLE_DEF);
     $('#ngrate').value = p.nrate || p.rate || ''; { const a = +$('#ngqty').value, r = +$('#ngrate').value; if (a > 0 && r > 0) $('#ngamt').value = r2(a * r); }
     ngPrev(); ngFilled = true;
   }
-  else if (ngFilled) { $('#ngaddr').value = ''; $('#ngdesc').value = NGDEF; $('#ngrate').value = ''; ngFilled = false; }
+  else if (ngFilled) { $('#ngaddr').value = ''; $('#ngtitle').value = TITLE_DEF; $('#ngdesc').value = NGDEF; $('#ngrate').value = ''; ngFilled = false; }
 }
 $('#ngparty').addEventListener('input', ngPartyChg);
 $('#ngparty').addEventListener('change', ngPartyChg);
@@ -1438,7 +1443,7 @@ async function saveNG(pr) {
     total: amt, words: words(amt), paid: !!old.paid, paidDate: old.paidDate || '', mode: old.mode || '',
     updatedAt: new Date().toISOString()
   });
-  await put('parties', pid(name), Object.assign({ gstin: '' }, S.parties[pid(name)] || {}, { name, addr, nsvc: svc, nrate: +$('#ngrate').value || 0 }));
+  await put('parties', pid(name), Object.assign({ gstin: '' }, S.parties[pid(name)] || {}, { name, addr, nsvc: svc, nrate: +$('#ngrate').value || 0, ntitle: $('#ngtitle').value.trim() }));
   await put('invoices', id, inv);
   if (!editNG) await put('settings', 'main', Object.assign({}, S.settings.main || {}, cfg(), { lastNG: no }));
   toast('Invoice ' + no + ' saved');
@@ -1483,7 +1488,7 @@ async function makeNG(k) {
   let bh = 87;
   if (!TPL) {
     const m = document.createElement('div'); m.style.cssText = 'position:fixed;left:-10000px;top:0;width:311px;font:18px/24px Helvetica,Arial,sans-serif;text-align:center'; m.innerHTML = br(v.addr || ''); document.body.appendChild(m);
-    const m2 = document.createElement('div'); m2.style.cssText = 'position:fixed;left:-10000px;top:0;width:300px;font:18px/24px Helvetica,Arial,sans-serif'; m2.innerHTML = br(v.party); document.body.appendChild(m2);
+    const m2 = document.createElement('div'); m2.style.cssText = 'position:fixed;left:-10000px;top:0;width:300px;font:700 18px/24px Helvetica,Arial,sans-serif'; m2.innerHTML = br(v.party); document.body.appendChild(m2);
     bh = Math.max(87, Math.min(Math.max(m.offsetHeight, m2.offsetHeight) + 24, 175)); m.remove(); m2.remove();
   }
   const dy = bh - 87;
@@ -1502,7 +1507,7 @@ async function makeNG(k) {
   const bodyTop = v.title ? 674 : 701, bodyH = v.title ? 334 : 310;
   const body = ngTitleHtml + `<div>${br(v.service)}</div>` + (v.per ? `<div style="margin-top:${v.title ? 16 : 19}px">${esc(v.per)}</div>` : '') + `<div style="margin-top:${v.title ? 24 : 31}px">(${esc(words(v.total))})</div><div style="margin:${v.title ? 18 : 23}px 0 0 -27px;width:330px;text-align:center;line-height:25.5px">${br(c.bankng)}</div>`;
   const dataTop = P(226, 283, 100, 24, esc(v.no), F + ';color:#ff3131') + P(610, 277, 231, 36, dt, 'text-align:center;line-height:36px;font-size:18px') +
-    P(126, 411, 300, 64, esc(v.party), F) + P(525, 406, 311, bh - 18, br(v.addr || ''), F + ';text-align:center');
+    P(126, 411, 300, bh - 20, esc(v.party), F + ';font-weight:700') + P(525, 406, 311, bh - 18, br(v.addr || ''), F + ';text-align:center');
   const dataLow = P(136, bodyTop, 293, bodyH, body, 'font-size:18px;line-height:26px;overflow:hidden') +
     P(462, 788, 128, 24, v.area ? A(v.area) + (v.unit ? ' ' + esc(v.unit) : '') : '', Q) + P(590, 788, 129, 24, v.rate ? A(v.rate) : '', Q) + P(719, 838, 128, 24, A(v.amount), Q) +
     P(719, 1014, 128, 43, A(v.total), 'text-align:center;line-height:43px;font-size:18px') +
@@ -1521,7 +1526,7 @@ async function makeNG(k) {
       docPdf.setDrawColor(0, 0, 0);
       docPdf.setLineCap(0);
       docPdf.setLineJoin(0);
-      docPdf.setLineWidth(0.28);
+      docPdf.setLineWidth(0.3);
       docPdf.line(80 * sx, 231.5 * sy, 860 * sx, 231.5 * sy);
       docPdf.rect(610 * sx, 277 * sy, 231 * sx, 36 * sy, 'S');
       docPdf.rect(109 * sx, 394 * sy, 325 * sx, bh * sy, 'S');
