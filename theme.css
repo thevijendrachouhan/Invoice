@@ -1,0 +1,42 @@
+/* Premium theme shared by all three apps. Documents and PDFs are not restyled. */
+:root{--brand:#0b6b45;--brand2:#7cb342;--gold:#c9a227;--shadow:0 10px 30px -12px rgba(10,60,35,.22)}
+#spcs-dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:8;display:flex;gap:4px;padding:6px;border-radius:99px;background:rgba(9,38,25,.9);backdrop-filter:blur(14px);box-shadow:0 14px 34px rgba(0,0,0,.32);border:1px solid rgba(201,162,39,.45)}
+#spcs-dock a{color:#dcebe1;text-decoration:none;font:600 13px system-ui,sans-serif;padding:10px 16px;border-radius:99px;white-space:nowrap;transition:.25s}
+#spcs-dock a:hover{background:rgba(255,255,255,.12)}#spcs-dock a[aria-current]{background:linear-gradient(135deg,#f3dc8a,#c9a227);color:#14261b}
+body{padding-bottom:84px!important}
+:is(#app-shell,.authwrap,#panel,dialog,html[data-app=staff] main) :is(input,select,textarea){border-radius:12px!important;transition:border-color .2s,box-shadow .2s}
+:is(#app-shell,.authwrap,#panel,dialog,html[data-app=staff] main) :is(input,select,textarea):focus{outline:0;border-color:var(--brand2)!important;box-shadow:0 0 0 4px rgba(124,179,66,.22)}
+:is(#app-shell,.authwrap,#panel,dialog,html[data-app=staff]) button{transition:transform .2s,box-shadow .2s,background .2s}
+:is(#app-shell,.authwrap,#panel,dialog,html[data-app=staff] main) button:hover:not(:disabled){transform:translateY(-1px);box-shadow:var(--shadow)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* Billing */
+html[data-app=billing] #app-shell header{background:linear-gradient(120deg,#072d1d,#0b6b45);border-bottom:2px solid var(--gold);color:#fff}
+html[data-app=billing] header h1{color:#fff;letter-spacing:.2px}
+html[data-app=billing] header a[href^="pages/"]{display:none}
+html[data-app=billing] header #nav{max-width:980px;margin:0 auto}
+html[data-app=billing] header #nav button{color:#cfe3d6;border-radius:99px}
+html[data-app=billing] header #nav button.on{background:#fff;color:#0b6b45}
+html[data-app=billing] header .sbadge{background:rgba(255,255,255,.16);color:#fff}
+html[data-app=billing] header .btn.s{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.3)}
+html[data-app=billing] #app-shell .card,html[data-app=billing] .authcard{border-radius:18px;box-shadow:var(--shadow)}
+html[data-app=billing] #app-shell .card{padding:18px}
+html[data-app=billing] #app-shell main>section{animation:rise .4s ease}
+html[data-app=billing] :is(#app-shell,.authwrap) .btn:not(.s){background-image:linear-gradient(135deg,rgba(255,255,255,.18),transparent)}
+/* Staff */
+html[data-app=staff] body{background:radial-gradient(1200px 600px at 100% 0,#e6f2da,transparent),#f4f7f1}
+html[data-app=staff] nav{background:linear-gradient(180deg,#072d1d,#0b6b45);border-right:2px solid var(--gold)}
+html[data-app=staff] nav :is(a,.page-link,.login-nav){display:none}
+html[data-app=staff] .card,html[data-app=staff] .scroll{border:1px solid #e1ebdc;border-radius:20px;box-shadow:var(--shadow)}
+html[data-app=staff] .cards .card{border-top:3px solid var(--brand2)}
+html[data-app=staff] th{background:#f3f8ee;text-transform:uppercase;letter-spacing:.06em}
+/* Certificate control panel only */
+html[data-app=certificate] .hero{background:linear-gradient(120deg,#072d1d,#0b6b45);border-bottom:3px solid var(--gold)}
+html[data-app=certificate] #panel .card{border:1px solid #e1ebdc;border-radius:20px;box-shadow:var(--shadow)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{#spcs-dock{display:none}body{padding-bottom:0!important}}
+html #spcs-dock{flex-direction:row;width:auto;min-height:0;top:auto;right:auto;overflow:visible}
+html[data-app=staff] nav#spcs-dock{background:rgba(9,38,25,.92);border:1px solid rgba(201,162,39,.45)}
+html[data-app=staff] nav#spcs-dock a{display:block}
+html[data-app=certificate] .page-nav{display:none}
+@media(min-width:701px){html[data-app=staff] body>nav:first-child{margin-bottom:-84px}}

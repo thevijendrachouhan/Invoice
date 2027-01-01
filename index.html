@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html data-app="billing" lang="en"><head><meta charset="utf-8">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f7b4d">
 <meta name="mobile-web-app-capable" content="yes">
@@ -68,9 +68,10 @@ dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);colo
 .kv{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
 .kv b{display:block;font-size:16px}
 .kv span{font-size:11.5px;color:var(--mu)}
+.hright a{text-decoration:none}
 [hidden]{display:none !important}
 @media(max-width:520px){.sbadge.hdsm{display:none}}
-</style></head><body>
+</style><link rel="stylesheet" href="theme.css"><script src="shell.js"></script></head><body>
 
 <div id="auth-loading" class="authwrap">
  <div style="text-align:center">
@@ -113,6 +114,8 @@ dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);colo
   <h1><img id="hlogo" width="34" height="34" alt="" style="border-radius:9px"><span class="ht">Super Pest Control – Billing &amp; Ledger</span></h1>
   <div class="hright">
    <span id="hdr-sync" class="sbadge hdsm">Cloud</span>
+   <a class="btn s" href="pages/certificate/index.html">Certificate</a>
+   <a class="btn s" href="pages/manager/index.html">Manager</a>
    <button class="btn s" id="btn-logout" type="button">Sign out</button>
   </div>
  </div>
@@ -214,6 +217,7 @@ dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);colo
 <div class="row" style="margin-top:14px"><button class="btn" id="dok">Confirm</button><button class="btn s" id="dno">Cancel</button></div></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="firebase-config.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {
@@ -243,15 +247,7 @@ import {
   clearIndexedDbPersistence
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyAEns0ZtxgcHpjwfmmyEdiw7_goLmPPL7M",
-  authDomain: "spcs-billing.firebaseapp.com",
-  projectId: "spcs-billing",
-  storageBucket: "spcs-billing.firebasestorage.app",
-  messagingSenderId: "1095725671235",
-  appId: "1:1095725671235:web:de0c1fa24da486352205f6"
-};
-
+const firebaseConfig = window.SPCS_FIREBASE_CONFIG;
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 let cacheMode = 'multi-tab persistent';
